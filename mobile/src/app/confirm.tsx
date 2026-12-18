@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as Crypto from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
+import { Button, C, Card, ErrorText, Field, fmtInr, Screen, shortAddr } from '../components/ui';
+import { api, PreparedPayment, Tx } from '../lib/api';
+import { requestWalletApproval, WALLET_APPS } from '../lib/walletConnect';
+
+export default function Confirm() {
+  const p = useLocalSearchParams<{ to: string; asset: string; amount: string; note?: string; network?: string }>();
+  const [prep, setPrep] = useState<PreparedPayment | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [openedDeepLink, setOpenedDeepLink] = useState(false);
+  const [manualTxHash, setManualTxHash] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const idem = useRef(Crypto.randomUUID()).current;
+
+  const body = { to: p.to, asset: p.asset, amount: p.amount, note: p.note || undefined, network: p.network || undefined };
+
+  useEffect(() => {
+    api.post<PreparedPayment>('/v1/pay/prepare', body).then(setPrep).catch((e) => setError(e.message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const recordAndFinish = async (txHash?: string) => {
+    if (!prep) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const tx = await api.post<Tx>('/v1/pay/record', {
+        to: p.to,
+        asset: prep.quote.asset,
+        network: prep.quote.network,
+        amount: prep.quote.amount,
+        note: p.note || undefined,
+        txHash: txHash?.trim() || undefined,
+        fromAddress: prep.senderWallet?.address,
+        toAddress: prep.quote.recipient.address,
+        idempotencyKey: idem,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      if (router.canDismiss()) router.dismissAll();
+      router.replace({ pathname: '/result', params: { id: tx.id } });
+    } catch (e: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approveInWallet = async () => {
+    if (!prep) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await requestWalletApproval(prep.walletRequest, prep.senderWallet?.walletProvider);
+      if (res.mode === 'walletconnect' && res.txHash) {
+        await recordAndFinish(res.txHash);
+        return;
+      }
+      // Deep-link mode (e.g. BTC BIP-21 or Trust/MetaMask universal link): let user confirm after approving in wallet
+      setOpenedDeepLink(true);
+    } catch (e: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      setError(e?.message || 'Wallet approval was cancelled or rejected');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!prep) {
+    return (
+      <Screen>
+        {error ? (
+          <>
+            <ErrorText>{error}</ErrorText>
+            <Button title="Link Wallet" onPress={() => router.push('/wallets')} />
+          </>
+        ) : (
+          <ActivityIndicator color={C.primary} style={{ marginTop: 40 }} />
+        )}
+      </Screen>
+    );
+  }
+
+  const { quote, senderWallet } = prep;
+  const r = quote.recipient;
+  const walletLabel =
+    WALLET_APPS.find((w) => w.id === senderWallet?.walletProvider)?.name ?? senderWallet?.walletProvider ?? 'Connected Wallet';
+
+  return (
+    <Screen>
+      <Card>
+        <Text style={{ color: C.muted }}>Paying directly to</Text>
+        <Text style={{ fontSize: 18, fontWeight: '800', color: C.text, marginTop: 2 }}>
+          {r.kind === 'user' ? `${r.name ?? 'CryptoPay user'} (${r.payId})` : shortAddr(r.address)}
+        </Text>
+        <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }}>{shortAddr(r.address)}</Text>
+
+        <Text style={{ fontSize: 32, fontWeight: '900', color: C.text, marginTop: 14 }}>
+          {quote.amount} {quote.asset}
+        </Text>
+        <Text style={{ color: C.muted, marginTop: 2 }}>≈ {fmtInr(quote.inrValue)}</Text>
+
+        <View style={{ marginTop: 14, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10 }}>
+          <Row k="Network" v={quote.network} />
+          <Row k="Paying from" v={senderWallet ? `${walletLabel} (${shortAddr(senderWallet.address)})` : 'Your wallet app'} />
+          <Row k="Platform fee" v="Free (you pay only network gas)" />
+          {p.note ? <Row k="Note" v={p.note} /> : null}
+        </View>
+      </Card>
+
+      <Card style={{ backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }}>
+        <Text style={{ color: C.success, fontWeight: '800', fontSize: 13 }}>🔒 Self-Custody Protected</Text>
+        <Text style={{ color: C.text, fontSize: 12, marginTop: 4 }}>
+          Tapping Pay opens {walletLabel} immediately for your approval. Funds go directly wallet-to-wallet — CryptoPay never touches your private keys.
+        </Text>
+      </Card>
+
+      <ErrorText>{error}</ErrorText>
+
+      <Button
+        title={busy ? `Waiting for ${walletLabel}…` : `Approve in ${walletLabel}`}
+        onPress={approveInWallet}
+        loading={busy}
+      />
+
+      {openedDeepLink ? (
+        <Card style={{ marginTop: 16 }}>
+          <Text style={{ fontWeight: '800', color: C.text, marginBottom: 6 }}>Approved in {walletLabel}?</Text>
+          <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
+            Optionally paste the transaction hash from your wallet to track live confirmation status in History.
+          </Text>
+          <Field
+            label="Transaction hash (optional)"
+            value={manualTxHash}
+            onChangeText={setManualTxHash}
+            placeholder="0x... or tx signature"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <Button title="Record Payment in History" variant="secondary" onPress={() => recordAndFinish(manualTxHash)} loading={busy} />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Row({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
+      <Text style={{ color: C.muted }}>{k}</Text>
+      <Text style={{ color: C.text, fontWeight: bold ? '800' : '600', flexShrink: 1, textAlign: 'right', marginLeft: 12 }}>{v}</Text>
+    </View>
+  );
+}

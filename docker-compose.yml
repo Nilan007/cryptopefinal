@@ -1,0 +1,45 @@
+# Local development stack: Postgres + Redis + API + worker
+# Usage:  cp backend/.env.example backend/.env  (edit it)  &&  docker compose up --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cpay
+      POSTGRES_PASSWORD: cpay
+      POSTGRES_DB: cpay
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cpay"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://cpay:cpay@postgres:5432/cpay
+      REDIS_URL: redis://redis:6379
+    command: sh -c "node dist/migrate.js && node dist/server.js"
+    ports: ["4000:4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  worker:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://cpay:cpay@postgres:5432/cpay
+      REDIS_URL: redis://redis:6379
+    command: node dist/worker.js
+    restart: unless-stopped
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

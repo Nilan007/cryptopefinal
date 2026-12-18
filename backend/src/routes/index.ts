@@ -1,0 +1,371 @@
+import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { audit } from '../lib/audit';
+import { forbidden, unauthorized } from '../lib/errors';
+import { getUsdToFiatRates, isAdminPhone, TOP_25_CURRENCIES } from '../lib/fiat';
+import { groqSummarize } from '../lib/groq';
+import { getMarketTicker } from '../lib/prices';
+import { one } from '../lib/db';
+import * as auth from '../services/auth';
+import * as earn from '../services/earn';
+import * as news from '../services/news';
+import * as payments from '../services/payments';
+import * as payouts from '../services/payouts';
+import * as swaps from '../services/swaps';
+import * as users from '../services/users';
+import * as wallet from '../services/wallet';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    auth?: auth.AccessClaims;
+  }
+}
+
+async function requireAuth(req: FastifyRequest) {
+  const h = req.headers.authorization;
+  if (!h?.startsWith('Bearer ')) throw unauthorized();
+  const claims = auth.verifyAccess(h.slice(7));
+  if (!(await auth.sessionIsActive(claims.sid))) throw unauthorized('Session ended. Please log in again.');
+  req.auth = claims;
+}
+
+const uid = (req: FastifyRequest) => req.auth!.sub;
+
+async function requireAdmin(req: FastifyRequest) {
+  const u = await one<{ phone: string }>('SELECT phone FROM users WHERE id = $1', [uid(req)]);
+  if (!u || !isAdminPhone(u.phone)) {
+    throw forbidden('ADMIN_ONLY', 'Admin access is restricted.');
+  }
+}
+
+export async function registerRoutes(app: FastifyInstance) {
+  app.get('/health', async () => ({ ok: true, mode: 'non-custodial' }));
+
+  // ------------ Auth (public) ------------
+  app.post(
+    '/v1/auth/otp/request',
+    { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } },
+    async (req) => {
+      const body = z.object({ phone: z.string().min(10).max(20) }).parse(req.body);
+      return auth.requestOtp(body.phone, req.ip);
+    },
+  );
+
+  app.post(
+    '/v1/auth/otp/verify',
+    { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } },
+    async (req) => {
+      const body = z
+        .object({ phone: z.string(), code: z.string(), deviceId: z.string(), deviceName: z.string().max(80).optional() })
+        .parse(req.body);
+      const res = await auth.verifyOtpAndLogin(body.phone, body.code, body.deviceId, body.deviceName);
+      await audit(null, 'login', req.ip, { phone: body.phone.slice(-4), deviceName: body.deviceName });
+      return res;
+    },
+  );
+
+  app.post('/v1/auth/refresh', async (req) => {
+    const body = z.object({ refreshToken: z.string().min(20) }).parse(req.body);
+    return auth.refreshSession(body.refreshToken);
+  });
+
+  // ------------ Authenticated ------------
+  app.register(async (r) => {
+    r.addHook('preHandler', requireAuth);
+
+    r.post('/v1/auth/logout', async (req) => {
+      await auth.logout(req.auth!.sid);
+      return { ok: true };
+    });
+
+    // Profile & setup
+    r.get('/v1/me', async (req) => users.getProfile(uid(req)));
+
+    r.patch('/v1/me', async (req) => {
+      const body = z
+        .object({
+          name: z.string().optional(),
+          gender: z.enum(['male', 'female', 'other']).optional(),
+          avatarUrl: z.string().max(500).nullable().optional(),
+          countryCode: z.string().min(2).max(4).optional(),
+          currencyCode: z.string().min(3).max(5).optional(),
+          language: z.string().min(2).max(8).optional(),
+          email: z.string().max(120).optional(),
+          idProofType: z.string().max(40).optional(),
+          idProofNumber: z.string().max(60).optional(),
+        })
+        .parse(req.body);
+      await users.updateProfile(uid(req), body);
+      return users.getProfile(uid(req));
+    });
+
+    r.get('/v1/payid/available', async (req) => {
+      const query = z.object({ id: z.string() }).parse(req.query);
+      return { available: await users.payIdAvailable(query.id) };
+    });
+
+    r.post('/v1/me/payid', async (req) => {
+      const body = z.object({ payId: z.string() }).parse(req.body);
+      const payId = await users.claimPayId(uid(req), body.payId);
+      await audit(uid(req), 'payid.claim', req.ip, { payId });
+      return { payId };
+    });
+
+    r.post('/v1/me/pin', { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (req) => {
+      const body = z.object({ pin: z.string(), currentPin: z.string().optional() }).parse(req.body);
+      await auth.setPin(uid(req), body.pin, body.currentPin);
+      await audit(uid(req), 'pin.set', req.ip);
+      return { ok: true };
+    });
+
+    r.post('/v1/me/pin/verify', { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (req) => {
+      const body = z.object({ pin: z.string() }).parse(req.body);
+      await auth.verifyPin(uid(req), body.pin);
+      return { ok: true };
+    });
+
+    // Linked Non-Custodial Wallets (PhonePe-style: Pay ID -> user's own wallet)
+    r.get('/v1/wallets', async (req) => ({ wallets: await wallet.listLinkedWallets(uid(req)) }));
+
+    r.post('/v1/wallets/link', async (req) => {
+      const body = z
+        .object({
+          wallets: z
+            .array(
+              z.object({
+                chain: z.string(),
+                address: z.string().min(10).max(120),
+                walletProvider: z.string().max(40).optional(),
+                label: z.string().max(60).optional(),
+              }),
+            )
+            .min(1)
+            .max(10),
+        })
+        .parse(req.body);
+      const linked = await wallet.linkWallets(uid(req), body.wallets);
+      await audit(uid(req), 'wallets.link', req.ip, { chains: body.wallets.map((w) => w.chain) });
+      return { wallets: linked };
+    });
+
+    r.delete('/v1/wallets/:chain', async (req) => {
+      const params = z.object({ chain: z.string() }).parse(req.params);
+      const linked = await wallet.unlinkWallet(uid(req), params.chain);
+      await audit(uid(req), 'wallets.unlink', req.ip, { chain: params.chain });
+      return { wallets: linked };
+    });
+
+    // Live On-Chain Balances & Receive Info
+    r.get('/v1/assets', async () => wallet.getAssetConfig());
+    r.get('/v1/wallet/balances', async (req) => wallet.getBalances(uid(req)));
+    r.get('/v1/wallet/receive', async (req) => wallet.getReceiveInfo(uid(req)));
+
+    // Resolve recipient Pay ID / phone / address -> linked on-chain wallet addresses
+    r.post('/v1/resolve', async (req) => {
+      const body = z.object({ to: z.string().min(3).max(120) }).parse(req.body);
+      const res = await payments.resolveRecipient(body.to, uid(req));
+      return res.kind === 'user'
+        ? { kind: 'user', payId: res.payId, name: res.name, networks: res.linkedChains, addresses: res.addresses }
+        : { kind: 'external', address: res.address, networks: res.chains };
+    });
+
+    const payBody = z.object({
+      to: z.string().min(3).max(120),
+      asset: z.string(),
+      network: z.string().optional(),
+      amount: z.string().max(40),
+      note: z.string().max(100).optional(),
+    });
+
+    r.post('/v1/pay/quote', async (req) => {
+      const b = payBody.parse(req.body);
+      return payments.quote(uid(req), { to: b.to, asset: b.asset, chain: b.network, amount: b.amount, note: b.note });
+    });
+
+    // Build unsigned tx payload for WalletConnect / wallet popup approval
+    r.post('/v1/pay/prepare', async (req) => {
+      const b = payBody.parse(req.body);
+      return payments.preparePayment(uid(req), { to: b.to, asset: b.asset, chain: b.network, amount: b.amount, note: b.note });
+    });
+
+    // Record txHash after user approves in their connected wallet
+    r.post('/v1/pay/record', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply: FastifyReply) => {
+      const b = z
+        .object({
+          to: z.string().min(3).max(120),
+          asset: z.string(),
+          network: z.string(),
+          amount: z.string().max(40),
+          note: z.string().max(100).optional(),
+          txHash: z.string().max(140).optional(),
+          fromAddress: z.string().max(120).optional(),
+          toAddress: z.string().max(120).optional(),
+          idempotencyKey: z.string().max(80).optional(),
+        })
+        .parse(req.body);
+      const res = await payments.recordDirectPayment(uid(req), b);
+      await audit(uid(req), 'pay.direct', req.ip, { txId: res.id, asset: res.asset, network: res.network, txHash: res.txHash });
+      reply.code(201);
+      return res;
+    });
+
+    // Live Crypto Market Ticker in User's Local Currency (CoinGecko API)
+    r.get('/v1/market/ticker', async (req) => {
+      const [ticker, u, fx] = await Promise.all([
+        getMarketTicker(),
+        one<{ country_code: string; currency_code: string }>('SELECT country_code, currency_code FROM users WHERE id = $1', [uid(req)]),
+        getUsdToFiatRates(),
+      ]);
+      const currencyCode = u?.currency_code ?? 'INR';
+      const cur = TOP_25_CURRENCIES.find((c) => c.code === currencyCode) ?? TOP_25_CURRENCIES[0];
+      const fxRate = fx[cur.code] ?? cur.fallbackPerUsd;
+      return {
+        updatedAt: ticker.updatedAt,
+        currencyCode: cur.code,
+        currencySymbol: cur.symbol,
+        items: ticker.items.map((item) => ({
+          ...item,
+          localPrice: cur.code === 'INR' ? item.inr : Math.round(item.usd * fxRate * 100) / 100,
+          currencySymbol: cur.symbol,
+          currencyCode: cur.code,
+        })),
+      };
+    });
+
+    // Top 10 Fresh Crypto News + AI Pulse (Refreshes every 24 hours)
+    r.get('/v1/ai/news', async () => news.getTop10CryptoNews());
+
+    // Top 25 Yielding Platforms (refreshed every 3 hours)
+    r.get('/v1/earn', async () => earn.getTop25YieldPlatforms());
+
+    // Groq AI Market & Activity Summary
+    r.get('/v1/ai/summary', async () => {
+      const ticker = await getMarketTicker();
+      const topLine = ticker.items.map((t) => `${t.asset}: ₹${Math.round(t.inr)} (${t.change24h >= 0 ? '+' : ''}${t.change24h}%)`).join(', ');
+      const fallback = `Live market snapshot: ${topLine}. Self-custody wallets are active with 0% platform fee.`;
+      return groqSummarize(`Give a 1-sentence crisp crypto market update for an Indian crypto payments user based on: ${topLine}`, fallback);
+    });
+
+    // Country-Based Bank Accounts, UPI ID & UPI QR
+    r.get('/v1/payout-methods', async (req) => ({ items: await payouts.listPayoutMethods(uid(req)) }));
+
+    r.post('/v1/payout-methods', async (req, reply: FastifyReply) => {
+      const b = z
+        .object({
+          countryCode: z.string().min(2).max(4),
+          currencyCode: z.string().min(3).max(5),
+          methodType: z.string().min(2).max(12),
+          accountHolder: z.string().min(2).max(80),
+          upiId: z.string().max(80).optional(),
+          upiQrData: z.string().max(300).optional(),
+          bankName: z.string().max(80).optional(),
+          accountNumber: z.string().max(60).optional(),
+          routingCode: z.string().max(60).optional(),
+          isDefault: z.boolean().optional(),
+        })
+        .parse(req.body);
+      const item = await payouts.addPayoutMethod(uid(req), b);
+      reply.code(201);
+      return item;
+    });
+
+    r.delete('/v1/payout-methods/:id', async (req) => {
+      const params = z.object({ id: z.string().uuid() }).parse(req.params);
+      await payouts.deletePayoutMethod(uid(req), params.id);
+      return { ok: true };
+    });
+
+    // User Directory & Search
+    r.get('/v1/users', async (req) => {
+      const query = z.object({ q: z.string().max(60).optional() }).parse(req.query);
+      return { users: await users.listUsersDirectory(uid(req), query.q) };
+    });
+
+    // Crypto -> Top 25 Fiat Treasury Swaps
+    r.get('/v1/swaps/currencies', async () => swaps.getSwapCurrencies());
+
+    r.post('/v1/swaps/prepare', async (req) => {
+      const b = z
+        .object({
+          asset: z.string(),
+          network: z.string().optional(),
+          amount: z.string().max(40),
+          fiatCurrency: z.string().min(3).max(5),
+          payoutDetails: z.string().max(140).optional(),
+        })
+        .parse(req.body);
+      return swaps.prepareSwap(uid(req), b);
+    });
+
+    r.post('/v1/swaps/submit', async (req, reply: FastifyReply) => {
+      const b = z
+        .object({
+          asset: z.string(),
+          network: z.string(),
+          amount: z.string().max(40),
+          fiatCurrency: z.string().min(3).max(5),
+          payoutDetails: z.string().max(140).optional(),
+          txHash: z.string().max(140).optional(),
+          fromAddress: z.string().max(120).optional(),
+        })
+        .parse(req.body);
+      const res = await swaps.submitSwap(uid(req), b);
+      await audit(uid(req), 'swap.submit', req.ip, { swapId: res.id, asset: res.asset, fiat: res.fiatCurrency, txHash: res.txHash });
+      reply.code(201);
+      return res;
+    });
+
+    r.get('/v1/swaps', async (req) => swaps.listMySwaps(uid(req)));
+
+    // ============ Admin Panel (Strictly restricted to ADMIN_PHONES: 7502774016) ============
+    r.register(async (admin) => {
+      admin.addHook('preHandler', requireAdmin);
+
+      admin.get('/v1/admin/overview', async () => swaps.getAdminOverview());
+
+      admin.get('/v1/admin/users', async (req) => {
+        const query = z.object({ q: z.string().max(60).optional() }).parse(req.query);
+        return swaps.listAllUsersAdmin(query.q);
+      });
+
+      admin.get('/v1/admin/swaps', async (req) => {
+        const query = z.object({ status: z.string().optional() }).parse(req.query);
+        return swaps.listAllSwapsAdmin(query.status);
+      });
+
+      admin.post('/v1/admin/swaps/:id/verify', async (req) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        return swaps.verifySwapOnChain(params.id);
+      });
+
+      admin.post('/v1/admin/swaps/:id/review', async (req) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        const body = z
+          .object({
+            decision: z.enum(['COMPLETED', 'FAILED']),
+            adminNote: z.string().max(200).optional(),
+          })
+          .parse(req.body);
+        const res = await swaps.reviewSwapAdmin(uid(req), params.id, body.decision, body.adminNote);
+        await audit(uid(req), 'admin.swap.review', req.ip, { swapId: params.id, decision: body.decision });
+        return res;
+      });
+    });
+
+    // History
+    r.get('/v1/transactions', async (req) => {
+      const query = z.object({ before: z.string().datetime().optional(), limit: z.coerce.number().optional() }).parse(req.query);
+      return payments.listTransactions(uid(req), query.before, query.limit);
+    });
+
+    r.get('/v1/transactions/with/:peerId', async (req) => {
+      const params = z.object({ peerId: z.string().uuid() }).parse(req.params);
+      return payments.listTransactionsWithUser(uid(req), params.peerId);
+    });
+
+    r.get('/v1/transactions/:id', async (req) => {
+      const params = z.object({ id: z.string().uuid() }).parse(req.params);
+      return payments.getTransaction(uid(req), params.id);
+    });
+  });
+}

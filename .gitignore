@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+*.apk
+*.aab
+*.log
+.DS_Store
+backend/dist/
+backend/dump.rdb
+mobile/android/
+mobile/ios/
+mobile/.expo/
