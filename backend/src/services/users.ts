@@ -1,10 +1,13 @@
+import { createHash } from 'crypto';
 import { config } from '../config';
 import { adapters } from '../chains';
 import { CHAINS, Chain } from '../lib/assets';
 import { decryptField, encryptField, maskSecret } from '../lib/cryptoBox';
-import { one, q } from '../lib/db';
+import { one, q, tx } from '../lib/db';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { isAdminPhone } from '../lib/fiat';
+
+const emailHash = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
 
 const RESERVED = new Set(['admin', 'support', 'help', 'cpay', 'root', 'system', 'official', 'security', 'pay', 'wallet', 'team', 'null', 'undefined']);
 
@@ -12,7 +15,7 @@ export const fullPayId = (handle: string) => `${handle}@${config.PAY_ID_DOMAIN}`
 
 export function parsePayId(input: string): string | null {
   const s = input.trim().toLowerCase();
-  const m = s.match(/^([a-z0-9._]{3,20})(?:@([a-z0-9]+))?$/);
+  const m = s.match(/^([a-z0-9._-]{3,30})(?:@([a-z0-9]+))?$/);
   if (!m) return null;
   if (m[2] && m[2] !== config.PAY_ID_DOMAIN) return null;
   return m[1];
@@ -20,8 +23,9 @@ export function parsePayId(input: string): string | null {
 
 export async function getProfile(userId: string) {
   const u = await one(
-    `SELECT id, phone, pay_id, name, gender, avatar_url, country_code, currency_code, language,
-            email_enc, id_proof_type, id_proof_number_enc, kyc_status, status, (pin_hash IS NOT NULL) AS has_pin, created_at
+    `SELECT id, phone, pay_id, name, gender, avatar_url, country_code, country_dial_code, currency_code, language,
+            email_enc, id_proof_type, id_proof_number_enc, kyc_status, status,
+            onboarding_completed, onboarding_step, (pin_hash IS NOT NULL) AS has_pin, created_at
        FROM users WHERE id = $1`,
     [userId],
   );
@@ -36,6 +40,7 @@ export async function getProfile(userId: string) {
     gender: (u.gender ?? 'male') as 'male' | 'female' | 'other',
     avatarUrl: u.avatar_url ?? null,
     countryCode: u.country_code ?? 'IN',
+    countryDialCode: u.country_dial_code ?? null,
     currencyCode: u.currency_code ?? 'INR',
     language: u.language ?? 'en',
     email,
@@ -43,6 +48,8 @@ export async function getProfile(userId: string) {
     idProofMasked: maskSecret(idProofNum),
     kycStatus: u.kyc_status,
     hasPin: u.has_pin,
+    onboardingCompleted: Boolean(u.onboarding_completed),
+    onboardingStep: Number(u.onboarding_step ?? 1),
     isAdmin: isAdminPhone(u.phone),
     createdAt: u.created_at,
   };
@@ -88,7 +95,14 @@ export async function updateProfile(
   if (input.email !== undefined) {
     const cleanEmail = input.email.trim().toLowerCase();
     if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw badRequest('INVALID_EMAIL', 'Enter a valid email address');
-    await q('UPDATE users SET email_enc = $2 WHERE id = $1', [userId, cleanEmail ? encryptField(cleanEmail) : null]);
+    if (cleanEmail) {
+      const h = emailHash(cleanEmail);
+      const dup = await one('SELECT id FROM users WHERE email_hash = $1 AND id <> $2', [h, userId]);
+      if (dup) throw conflict('EMAIL_TAKEN', 'This email is already registered.');
+      await q('UPDATE users SET email_enc = $2, email_hash = $3 WHERE id = $1', [userId, encryptField(cleanEmail), h]);
+    } else {
+      await q('UPDATE users SET email_enc = NULL, email_hash = NULL WHERE id = $1', [userId]);
+    }
   }
   if (input.idProofType !== undefined) {
     await q('UPDATE users SET id_proof_type = $2 WHERE id = $1', [userId, input.idProofType.trim().slice(0, 40) || null]);
@@ -118,10 +132,146 @@ export async function claimPayId(userId: string, input: string) {
   return fullPayId(handle);
 }
 
-export async function payIdAvailable(input: string) {
+export async function payIdAvailable(input: string, requesterUserId?: string) {
   const handle = parsePayId(input);
-  if (!handle || RESERVED.has(handle)) return false;
-  return !(await one('SELECT 1 FROM users WHERE pay_id = $1', [handle]));
+  if (!handle || !/^[a-z0-9]/.test(handle) || RESERVED.has(handle)) return false;
+  const reserved = await one<{ user_id: string | null }>('SELECT user_id FROM reserved_upi_ids WHERE lower(handle) = lower($1)', [handle]);
+  if (reserved) {
+    return Boolean(requesterUserId && reserved.user_id === requesterUserId);
+  }
+  const existing = await one<{ id: string }>('SELECT id FROM users WHERE lower(pay_id) = lower($1)', [handle]);
+  if (existing) {
+    return Boolean(requesterUserId && existing.id === requesterUserId);
+  }
+  return true;
+}
+
+export async function checkUpiIdWithSuggestions(input: string, requesterUserId?: string) {
+  const handle = parsePayId(input);
+  if (!handle || !/^[a-z0-9]/.test(handle)) {
+    return { available: false, suggestions: [] as string[] };
+  }
+  const available = await payIdAvailable(handle, requesterUserId);
+  if (available) return { available: true, suggestions: [] as string[] };
+
+  const base = handle.slice(0, 22);
+  const candidates = [
+    `${base}${Math.floor(10 + Math.random() * 89)}`,
+    `${base}_${Math.floor(100 + Math.random() * 899)}`,
+    `${base}.pay`,
+    `${base}${new Date().getFullYear().toString().slice(-2)}`,
+    `${base}_${Math.floor(10 + Math.random() * 89)}`,
+  ];
+  const suggestions: string[] = [];
+  for (const cand of candidates) {
+    if (suggestions.length >= 3) break;
+    if (await payIdAvailable(cand, requesterUserId)) suggestions.push(cand);
+  }
+  return { available: false, suggestions };
+}
+
+/**
+ * Atomically reserves a UPI ID for this user in the permanent `reserved_upi_ids` registry
+ * AND updates `users.pay_id`. Once claimed, a handle can NEVER be assigned to anyone else.
+ */
+export async function reserveUpiId(userId: string, input: string) {
+  const handle = parsePayId(input);
+  if (!handle || !/^[a-z0-9]/.test(handle)) {
+    throw badRequest('INVALID_PAY_ID', '3–30 chars: lowercase letters, numbers, dot, hyphen or underscore');
+  }
+  if (RESERVED.has(handle)) throw conflict('PAY_ID_TAKEN', 'Unavailable');
+
+  try {
+    await tx(async (c) => {
+      const existing = await c.query<{ user_id: string | null }>(
+        'SELECT user_id FROM reserved_upi_ids WHERE lower(handle) = lower($1) FOR UPDATE',
+        [handle],
+      );
+      if (existing.rows.length > 0) {
+        if (existing.rows[0].user_id !== userId) {
+          throw conflict('PAY_ID_TAKEN', 'Unavailable');
+        }
+      } else {
+        await c.query('INSERT INTO reserved_upi_ids (handle, user_id) VALUES ($1, $2)', [handle, userId]);
+      }
+      await c.query('UPDATE users SET pay_id = $2 WHERE id = $1', [userId, handle]);
+    });
+  } catch (err: any) {
+    if (err.code === '23505') throw conflict('PAY_ID_TAKEN', 'Unavailable');
+    throw err;
+  }
+  return { payId: fullPayId(handle), handle };
+}
+
+export async function checkEmailAvailable(userId: string, rawEmail: string) {
+  const clean = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    throw badRequest('INVALID_EMAIL', 'Enter a valid email address');
+  }
+  const dup = await one('SELECT id FROM users WHERE email_hash = $1 AND id <> $2', [emailHash(clean), userId]);
+  return { available: !dup };
+}
+
+export async function saveOnboardingDraft(
+  userId: string,
+  input: {
+    fullName?: string;
+    countryDialCode?: string;
+    countryOfResidence?: string;
+    currency?: string;
+    govIdType?: string;
+    govIdNumber?: string;
+    email?: string;
+    gender?: 'male' | 'female';
+    onboardingStep?: number;
+    complete?: boolean;
+  },
+) {
+  if (input.fullName !== undefined) {
+    const clean = input.fullName.trim().replace(/\s+/g, ' ');
+    if (clean.length < 2 || clean.length > 50 || !/^[\p{L} .'-]+$/u.test(clean)) {
+      throw badRequest('INVALID_NAME', 'Enter a valid full name (2–50 letters)');
+    }
+    await q('UPDATE users SET name = $2 WHERE id = $1', [userId, clean]);
+  }
+  if (input.countryDialCode !== undefined) {
+    await q('UPDATE users SET country_dial_code = $2 WHERE id = $1', [userId, input.countryDialCode.trim().slice(0, 8)]);
+  }
+  if (input.countryOfResidence !== undefined) {
+    await q('UPDATE users SET country_code = $2 WHERE id = $1', [userId, input.countryOfResidence.toUpperCase().slice(0, 4)]);
+  }
+  if (input.currency !== undefined) {
+    await q('UPDATE users SET currency_code = $2 WHERE id = $1', [userId, input.currency.toUpperCase().slice(0, 5)]);
+  }
+  if (input.govIdType !== undefined) {
+    await q('UPDATE users SET id_proof_type = $2 WHERE id = $1', [userId, input.govIdType.trim().slice(0, 40) || null]);
+  }
+  if (input.govIdNumber !== undefined && input.govIdNumber.trim()) {
+    // Encrypt immediately; never log raw government ID numbers
+    await q(
+      'UPDATE users SET id_proof_number_enc = $2, kyc_status = CASE WHEN kyc_status = $3 THEN $4 ELSE kyc_status END WHERE id = $1',
+      [userId, encryptField(input.govIdNumber.trim().slice(0, 60)), 'NONE', 'PENDING'],
+    );
+  }
+  if (input.email !== undefined) {
+    const cleanEmail = input.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw badRequest('INVALID_EMAIL', 'Enter a valid email address');
+    const h = emailHash(cleanEmail);
+    const dup = await one('SELECT id FROM users WHERE email_hash = $1 AND id <> $2', [h, userId]);
+    if (dup) throw conflict('EMAIL_TAKEN', 'This email is already registered.');
+    await q('UPDATE users SET email_enc = $2, email_hash = $3 WHERE id = $1', [userId, encryptField(cleanEmail), h]);
+  }
+  if (input.gender !== undefined) {
+    await q('UPDATE users SET gender = $2 WHERE id = $1', [userId, input.gender]);
+  }
+  if (input.onboardingStep !== undefined) {
+    const step = Math.min(Math.max(Math.round(input.onboardingStep), 1), 10);
+    await q('UPDATE users SET onboarding_step = $2 WHERE id = $1', [userId, step]);
+  }
+  if (input.complete) {
+    await q('UPDATE users SET onboarding_completed = true, onboarding_step = 10 WHERE id = $1', [userId]);
+  }
+  return getProfile(userId);
 }
 
 /** List all active CryptoPay users (with optional search by name, Pay ID, or phone) + their linked chains. */

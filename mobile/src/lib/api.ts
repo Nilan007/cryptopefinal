@@ -91,6 +91,7 @@ export interface Profile {
   gender?: 'male' | 'female' | 'other';
   avatarUrl?: string | null;
   countryCode?: string;
+  countryDialCode?: string | null;
   currencyCode?: string;
   language?: string;
   email?: string | null;
@@ -98,6 +99,8 @@ export interface Profile {
   idProofMasked?: string | null;
   kycStatus: string;
   hasPin: boolean;
+  onboardingCompleted?: boolean;
+  onboardingStep?: number;
   isAdmin?: boolean;
 }
 

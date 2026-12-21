@@ -1,21 +1,31 @@
 import { useState } from 'react';
 import {
+  FlatList,
   ImageBackground,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, C, CpLogo, ErrorText, Field, WaveBackground } from '../components/ui';
 import { useAuth } from '../lib/auth';
+import {
+  LOGIN_COUNTRY_KEY,
+  ONBOARDING_COUNTRIES,
+  OnboardingCountry,
+  validatePhoneForCountry,
+} from '../lib/onboardingConfig';
 
 const ONBOARD_WALLET = require('../../assets/onboarding-wallet.jpg');
 const ONBOARD_COINS = require('../../assets/onboarding-coins.jpg');
@@ -24,17 +34,36 @@ export default function Login() {
   const { height: screenH } = useWindowDimensions();
   const { requestOtp, verifyOtp } = useAuth();
   const [stage, setStage] = useState<'slide1' | 'slide2' | 'phone' | 'otp'>('slide1');
+  const [country, setCountry] = useState<OnboardingCountry>(ONBOARDING_COUNTRIES[0]); // Default India (+91)
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [devHint, setDevHint] = useState<string | null>(null);
 
+  const localDigits = phone.replace(/\D/g, '');
+  const fullPhone = `${country.dialCode}${localDigits}`;
+  const phoneErr = localDigits.length > 0 ? validatePhoneForCountry(localDigits, country) : null;
+
+  const filteredCountries = ONBOARDING_COUNTRIES.filter((c) => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return true;
+    return c.name.toLowerCase().includes(q) || c.dialCode.includes(q) || c.iso.toLowerCase().includes(q);
+  });
+
   const sendOtp = async () => {
+    const vErr = validatePhoneForCountry(localDigits, country);
+    if (vErr) {
+      setError(vErr);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
-      const res = await requestOtp(phone);
+      await AsyncStorage.setItem(LOGIN_COUNTRY_KEY, JSON.stringify({ iso: country.iso, dialCode: country.dialCode })).catch(() => undefined);
+      const res = await requestOtp(fullPhone);
       setDevHint(res.devOtp ? `Test mode OTP: ${res.devOtp}` : null);
       setStage('otp');
     } catch (e: any) {
@@ -48,7 +77,7 @@ export default function Login() {
     setError(null);
     setBusy(true);
     try {
-      await verifyOtp(phone, code);
+      await verifyOtp(fullPhone, code);
       router.replace('/');
     } catch (e: any) {
       setError(e.message);
@@ -157,28 +186,40 @@ export default function Login() {
                   <>
                     <Text style={s.authTitle}>Sign in with Mobile</Text>
                     <Text style={s.authSub}>We’ll send a 6-digit verification code via SMS to secure your self-custody account.</Text>
-                    <Field
-                      label="Mobile number"
-                      value={phone}
-                      onChangeText={setPhone}
-                      keyboardType="phone-pad"
-                      placeholder="+91 98765 43210"
-                      maxLength={16}
-                      autoFocus
-                    />
-                    <ErrorText>{error}</ErrorText>
+                    <Text style={s.phoneLabel}>Mobile number</Text>
+                    <View style={s.phoneRow}>
+                      <Pressable onPress={() => setPickerOpen(true)} style={s.dialBtn}>
+                        <Text style={{ fontSize: 18 }}>{country.flag}</Text>
+                        <Text style={{ color: C.text, fontWeight: '700', fontSize: 15, marginLeft: 6 }}>{country.dialCode}</Text>
+                        <Ionicons name="chevron-down" size={14} color={C.muted} style={{ marginLeft: 4 }} />
+                      </Pressable>
+                      <TextInput
+                        value={phone}
+                        onChangeText={(t) => {
+                          setPhone(t.replace(/[^\d\s-]/g, ''));
+                          setError(null);
+                        }}
+                        keyboardType="phone-pad"
+                        placeholder={country.phonePlaceholder}
+                        placeholderTextColor={C.muted}
+                        maxLength={country.phoneMax + 4}
+                        autoFocus
+                        style={[s.phoneInput, (error || phoneErr) ? { borderColor: C.danger } : null]}
+                      />
+                    </View>
+                    <ErrorText>{error ?? phoneErr}</ErrorText>
                     <Button
                       title="Send OTP"
                       onPress={sendOtp}
                       loading={busy}
-                      disabled={phone.replace(/\D/g, '').length < 10}
+                      disabled={localDigits.length < country.phoneMin || Boolean(phoneErr)}
                       style={{ marginTop: 6 }}
                     />
                   </>
                 ) : (
                   <>
                     <Text style={s.authTitle}>Verify OTP</Text>
-                    <Text style={s.authSub}>Enter the 6-digit code sent to {phone}</Text>
+                    <Text style={s.authSub}>Enter the 6-digit code sent to {country.dialCode} {phone}</Text>
                     {devHint ? <Text style={{ color: C.warning, marginBottom: 12, fontWeight: '700' }}>{devHint}</Text> : null}
                     <Field
                       label="6-digit OTP code"
@@ -205,6 +246,50 @@ export default function Login() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* Searchable Country-Code Picker Modal (reuses existing theme tokens) */}
+      <Modal visible={pickerOpen} transparent animationType="slide" onRequestClose={() => setPickerOpen(false)}>
+        <View style={s.modalBackdrop}>
+          <View style={s.modalSheet}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>Select Country Code</Text>
+              <Pressable onPress={() => setPickerOpen(false)} hitSlop={10}>
+                <Ionicons name="close" size={22} color={C.muted} />
+              </Pressable>
+            </View>
+            <Field
+              value={countrySearch}
+              onChangeText={setCountrySearch}
+              placeholder="Search country or dial code (e.g. India, +1)"
+              autoCapitalize="none"
+            />
+            <FlatList
+              data={filteredCountries}
+              keyExtractor={(item) => item.iso}
+              keyboardShouldPersistTaps="handled"
+              style={{ maxHeight: 360 }}
+              renderItem={({ item }) => {
+                const selected = item.iso === country.iso;
+                return (
+                  <Pressable
+                    onPress={() => {
+                      setCountry(item);
+                      setPickerOpen(false);
+                      setCountrySearch('');
+                      setError(null);
+                    }}
+                    style={[s.countryItem, selected && { backgroundColor: C.primaryLight, borderColor: C.primary }]}
+                  >
+                    <Text style={{ fontSize: 20, marginRight: 10 }}>{item.flag}</Text>
+                    <Text style={{ color: C.text, fontWeight: '700', fontSize: 14, flex: 1 }}>{item.name}</Text>
+                    <Text style={{ color: C.muted, fontWeight: '700', fontSize: 14 }}>{item.dialCode}</Text>
+                  </Pressable>
+                );
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -246,4 +331,51 @@ const s = StyleSheet.create({
   },
   authTitle: { fontSize: 26, fontWeight: '800', color: '#FFFFFF', marginBottom: 6 },
   authSub: { fontSize: 13, color: '#B4AECB', marginBottom: 20, lineHeight: 19 },
+  phoneLabel: { fontSize: 13, fontWeight: '600', color: C.muted, marginBottom: 6 },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  dialBtn: {
+    height: 52,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.navyCard,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phoneInput: {
+    flex: 1,
+    height: 52,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    backgroundColor: C.navyCard,
+    color: C.text,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 5, 11, 0.82)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: C.card,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    padding: 20,
+    borderTopWidth: 1,
+    borderColor: C.border,
+  },
+  countryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    marginBottom: 4,
+  },
 });

@@ -14,6 +14,6 @@ export default function Index() {
     );
   }
   if (!loggedIn) return <Redirect href="/login" />;
-  if (!profile?.payId || !profile.hasPin || !profile.name) return <Redirect href="/setup" />;
+  if (!profile?.onboardingCompleted) return <Redirect href="/onboarding" />;
   return <Redirect href="/home" />;
 }

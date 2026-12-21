@@ -52,6 +52,7 @@ export default function RootLayout() {
               >
                 <Stack.Screen name="index" options={{ headerShown: false }} />
                 <Stack.Screen name="login" options={{ headerShown: false }} />
+                <Stack.Screen name="onboarding" options={{ headerShown: false }} />
                 <Stack.Screen name="setup" options={{ title: 'Set up your account', headerBackVisible: false }} />
                 <Stack.Screen name="home" options={{ headerShown: false }} />
                 <Stack.Screen name="contacts" options={{ headerShown: false }} />

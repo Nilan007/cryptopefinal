@@ -103,7 +103,49 @@ export async function registerRoutes(app: FastifyInstance) {
 
     r.get('/v1/payid/available', async (req) => {
       const query = z.object({ id: z.string() }).parse(req.query);
-      return { available: await users.payIdAvailable(query.id) };
+      return { available: await users.payIdAvailable(query.id, uid(req)) };
+    });
+
+    // Conversational Onboarding: UPI live check + atomic permanent reservation + draft/complete
+    r.get('/upi/check', async (req) => {
+      const query = z.object({ id: z.string() }).parse(req.query);
+      return users.checkUpiIdWithSuggestions(query.id, uid(req));
+    });
+
+    r.post('/upi/reserve', async (req) => {
+      const body = z.object({ id: z.string() }).parse(req.body);
+      const res = await users.reserveUpiId(uid(req), body.id);
+      await audit(uid(req), 'upi.reserve', req.ip, { payId: res.payId });
+      return res;
+    });
+
+    r.get('/v1/onboarding/email-check', async (req) => {
+      const query = z.object({ email: z.string() }).parse(req.query);
+      return users.checkEmailAvailable(uid(req), query.email);
+    });
+
+    const onboardingSchema = z.object({
+      fullName: z.string().optional(),
+      countryDialCode: z.string().max(8).optional(),
+      countryOfResidence: z.string().min(2).max(4).optional(),
+      currency: z.string().min(3).max(5).optional(),
+      govIdType: z.string().max(40).optional(),
+      govIdNumber: z.string().max(60).optional(),
+      email: z.string().max(120).optional(),
+      gender: z.enum(['male', 'female']).optional(),
+      onboardingStep: z.coerce.number().int().min(1).max(10).optional(),
+    });
+
+    r.patch('/v1/onboarding/draft', async (req) => {
+      const body = onboardingSchema.parse(req.body);
+      return users.saveOnboardingDraft(uid(req), body);
+    });
+
+    r.post('/v1/onboarding/complete', async (req) => {
+      const body = onboardingSchema.parse(req.body);
+      const profile = await users.saveOnboardingDraft(uid(req), { ...body, complete: true });
+      await audit(uid(req), 'onboarding.complete', req.ip, { country: profile.countryCode });
+      return profile;
     });
 
     r.post('/v1/me/payid', async (req) => {
