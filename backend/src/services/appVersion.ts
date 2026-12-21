@@ -63,15 +63,19 @@ export async function getLatestAppVersion(): Promise<AppVersionInfo> {
     };
 
     const apkAsset = data.assets?.find((a) => a.name.toLowerCase().endsWith('.apk'));
+    // Never return the GitHub HTML release page (which shows source code zips); wait until direct APK asset is attached
+    if (!apkAsset?.browser_download_url) {
+      return fallback;
+    }
     const info: AppVersionInfo = {
       latestVersion: cleanVersion(data.tag_name ?? config.APP_LATEST_VERSION),
       minVersion: cleanVersion(config.APP_MIN_VERSION),
       releaseNotes: (data.body?.trim() || config.APP_RELEASE_NOTES).slice(0, 600),
-      downloadUrl: apkAsset?.browser_download_url || data.html_url || fallback.downloadUrl,
+      downloadUrl: apkAsset.browser_download_url,
       publishedAt: data.published_at || new Date().toISOString(),
       source: 'github',
     };
-    await redis.set(CACHE_KEY, JSON.stringify(info), 'EX', 300).catch(() => undefined);
+    await redis.set(CACHE_KEY, JSON.stringify(info), 'EX', 120).catch(() => undefined);
     return info;
   } catch {
     return fallback;
