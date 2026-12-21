@@ -225,6 +225,53 @@ const TRON_CAIP2 = IS_MAINNET ? 'tron:0x2b6653dc' : 'tron:0xcd8690dc';
 
 let clientPromise: Promise<SignClient> | null = null;
 
+/**
+ * Proper IKeyValueStorage adapter for @walletconnect/sign-client on React Native (Hermes).
+ * Passing raw AsyncStorage directly crashes with "Cannot convert null value to object"
+ * because AsyncStorage returns `null` (not `undefined`) and does not JSON-parse values
+ * or implement `getKeys` / `getEntries`.
+ */
+const WC_PREFIX = 'wc_kv:';
+const wcStorage = {
+  async getKeys(): Promise<string[]> {
+    const all = await AsyncStorage.getAllKeys();
+    return all.filter((k) => k.startsWith(WC_PREFIX)).map((k) => k.slice(WC_PREFIX.length));
+  },
+  async getEntries<T = any>(): Promise<[string, T][]> {
+    const keys = await this.getKeys();
+    if (!keys.length) return [];
+    const values = await Promise.all(keys.map((k) => AsyncStorage.getItem(WC_PREFIX + k)));
+    const out: [string, T][] = [];
+    for (let i = 0; i < keys.length; i++) {
+      const raw = values[i];
+      if (raw === null || raw === undefined) continue;
+      const key = keys[i];
+      try {
+        out.push([key, JSON.parse(raw) as T]);
+      } catch {
+        out.push([key, raw as unknown as T]);
+      }
+    }
+    return out;
+  },
+  async getItem<T = any>(key: string): Promise<T | undefined> {
+    const raw = await AsyncStorage.getItem(WC_PREFIX + key);
+    if (raw === null || raw === undefined) return undefined;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return raw as unknown as T;
+    }
+  },
+  async setItem<T = any>(key: string, value: T): Promise<void> {
+    const str = typeof value === 'string' ? value : JSON.stringify(value);
+    await AsyncStorage.setItem(WC_PREFIX + key, str);
+  },
+  async removeItem(key: string): Promise<void> {
+    await AsyncStorage.removeItem(WC_PREFIX + key);
+  },
+};
+
 export function hasWalletConnectProjectId(): boolean {
   return WC_PROJECT_ID.length >= 16;
 }
@@ -248,7 +295,7 @@ async function getSignClient(): Promise<SignClient> {
           universal: 'https://cryptopefinal.onrender.com',
         },
       },
-      storage: AsyncStorage as any,
+      storage: wcStorage,
     }).catch((err) => {
       clientPromise = null;
       throw err;
@@ -329,6 +376,10 @@ export async function connectWallet(provider: WalletProviderId): Promise<{
     metamask: (u) => `https://metamask.app.link/wc?uri=${encodeURIComponent(u)}`,
     phantom: (u) => `https://phantom.app/ul/v1/wc?uri=${encodeURIComponent(u)}`,
     coinbase: (u) => `https://go.cb-w.com/wc?uri=${encodeURIComponent(u)}`,
+    binance: (u) => `https://app.binance.com/cedefi/wc?uri=${encodeURIComponent(u)}`,
+    okx: (u) => `https://www.okx.com/download?appendQuery=true&deeplink=${encodeURIComponent(`okx://wallet/dapp/details?dappUrl=${encodeURIComponent(u)}`)}`,
+    bitget: (u) => `https://bkcode.vip/wc?uri=${encodeURIComponent(u)}`,
+    safepal: (u) => `https://link.safepal.io/wc?uri=${encodeURIComponent(u)}`,
     rainbow: (u) => `https://rnbwapp.com/wc?uri=${encodeURIComponent(u)}`,
   };
 
