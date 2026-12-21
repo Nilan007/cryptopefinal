@@ -152,7 +152,11 @@ export function Screen({
   style?: ViewStyle;
 }) {
   const body = scroll ? (
-    <ScrollView contentContainerStyle={[s.screen, style]} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      contentContainerStyle={[s.screen, style]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
       {children}
     </ScrollView>
   ) : (
@@ -226,7 +230,14 @@ function NavItem({
       >
         <Ionicons name={icon} size={highlight ? 20 : 22} color={active || highlight ? '#FFFFFF' : '#7E7899'} />
       </View>
-      <Text style={[s.navLabel, (active || highlight) && { color: '#FFFFFF', fontWeight: '700' }]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.15}
+        style={[s.navLabel, (active || highlight) && { color: '#FFFFFF', fontWeight: '700' }]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -289,7 +300,13 @@ export function Button({
           </Svg>
         </View>
       ) : null}
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, { color: fg }]}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[s.btnText, { color: fg }]}>
+          {title}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -589,7 +606,7 @@ export const fmtLocal = (n: number, sym = '₹') => sym + n.toLocaleString('en-I
 export const shortAddr = (a?: string | null) => (a ? (a.length > 18 ? `${a.slice(0, 8)}…${a.slice(-6)}` : a) : '');
 
 const s = StyleSheet.create({
-  screen: { padding: 18, paddingBottom: 40 },
+  screen: { padding: 16, paddingBottom: 48 },
   title: { fontSize: 23, fontWeight: '800', color: C.text, marginBottom: 6 },
   sub: { fontSize: 14, color: C.muted, marginBottom: 18, lineHeight: 20 },
   btn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },

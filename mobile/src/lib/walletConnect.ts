@@ -241,10 +241,17 @@ async function getSignClient(): Promise<SignClient> {
       metadata: {
         name: 'CryptoPe',
         description: 'Self-custody crypto payments',
-        url: 'https://cryptope.app',
-        icons: ['https://cryptope.app/icon.png'],
+        url: 'https://cryptopefinal.onrender.com',
+        icons: ['https://cryptopefinal.onrender.com/favicon.ico'],
+        redirect: {
+          native: 'cpay://',
+          universal: 'https://cryptopefinal.onrender.com',
+        },
       },
       storage: AsyncStorage as any,
+    }).catch((err) => {
+      clientPromise = null;
+      throw err;
     });
   }
   return clientPromise;
@@ -317,11 +324,19 @@ export async function connectWallet(provider: WalletProviderId): Promise<{
 
   const client = await getSignClient();
 
+  const UNIVERSAL_WC: Partial<Record<WalletProviderId, (uri: string) => string>> = {
+    trust: (u) => `https://link.trustwallet.com/wc?uri=${encodeURIComponent(u)}`,
+    metamask: (u) => `https://metamask.app.link/wc?uri=${encodeURIComponent(u)}`,
+    phantom: (u) => `https://phantom.app/ul/v1/wc?uri=${encodeURIComponent(u)}`,
+    coinbase: (u) => `https://go.cb-w.com/wc?uri=${encodeURIComponent(u)}`,
+    rainbow: (u) => `https://rnbwapp.com/wc?uri=${encodeURIComponent(u)}`,
+  };
+
   const { uri, approval } = await client.connect({
     optionalNamespaces: {
       eip155: {
-        methods: ['eth_sendTransaction', 'personal_sign'],
-        chains: [BSC_CAIP2],
+        methods: ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData'],
+        chains: [BSC_CAIP2, 'eip155:1'],
         events: ['chainChanged', 'accountsChanged'],
       },
       solana: {
@@ -339,11 +354,28 @@ export async function connectWallet(provider: WalletProviderId): Promise<{
 
   if (uri) {
     const deep = app.wcDeepLink(uri);
-    const canOpen = await Linking.canOpenURL(deep).catch(() => false);
-    await Linking.openURL(canOpen ? deep : uri);
+    const universal = UNIVERSAL_WC[provider]?.(uri);
+    let opened = false;
+    for (const candidate of [deep, universal, uri].filter(Boolean) as string[]) {
+      try {
+        await Linking.openURL(candidate);
+        opened = true;
+        break;
+      } catch {
+        // try next fallback URI
+      }
+    }
+    if (!opened) {
+      throw new Error(`Could not open ${app.name}. Make sure ${app.name} is installed, or paste your public wallet address below.`);
+    }
   }
 
-  const session = await approval();
+  const session = await Promise.race([
+    approval(),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`Timed out waiting for ${app.name} approval. Open ${app.name} and tap Approve, or link your public address below.`)), 90000),
+    ),
+  ]);
   await AsyncStorage.setItem(PROVIDER_KEY, provider);
   const accounts = parseSessionAccounts(session, provider);
   if (!accounts.length) {

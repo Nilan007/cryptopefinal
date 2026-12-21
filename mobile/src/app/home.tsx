@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -10,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -34,9 +34,7 @@ import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
 import { WALLET_APPS } from '../lib/walletConnect';
 
-const { width: SCREEN_W } = Dimensions.get('window');
-const CARD_HORIZONTAL_PAD = 18;
-const CARD_WIDTH = SCREEN_W - CARD_HORIZONTAL_PAD * 2;
+const CARD_HORIZONTAL_PAD = 16;
 
 const WALLET_THEME_GRADIENTS: Record<
   'navy' | 'orange' | 'tether',
@@ -85,9 +83,11 @@ function ActionPill({
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.actionPill, pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 }]}>
       <View style={[s.actionIconBadge, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={16} color="#FFFFFF" />
+        <Ionicons name={icon} size={14} color="#FFFFFF" />
       </View>
-      <Text style={s.actionPillText}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={s.actionPillText}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -168,11 +168,16 @@ function WalletBalanceCard({
         Current balance · {countryFlagStr} {currencyCode}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 2 }}>
-        <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '900', letterSpacing: -0.5 }}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.2}
+          style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '900', letterSpacing: -0.5, flexShrink: 1 }}
+        >
           {sym}
           {whole}
         </Text>
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 20, fontWeight: '700' }}>{frac}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' }}>{frac}</Text>
       </View>
 
       {/* Fiat & Crypto Balance Split (Screenshot 4 style) */}
@@ -211,6 +216,9 @@ function WalletBalanceCard({
 }
 
 export default function Home() {
+  const { width: screenW } = useWindowDimensions();
+  const effectiveW = Math.min(screenW, 460);
+  const CARD_WIDTH = Math.max(280, effectiveW - CARD_HORIZONTAL_PAD * 2);
   const { profile, reloadProfile } = useAuth();
   const { t, setLang } = useT();
   const [bal, setBal] = useState<Balances | null>(null);
@@ -422,25 +430,25 @@ export default function Home() {
                 <View style={[s.subTileIcon, { backgroundColor: 'rgba(99, 102, 241, 0.26)', borderColor: 'rgba(129, 140, 248, 0.5)' }]}>
                   <Ionicons name="business" size={18} color="#A5B4FC" />
                 </View>
-                <Text style={s.subTileText} numberOfLines={1}>{t('bankUpi')}</Text>
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>Bank/UPI</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/receive')} style={s.subTile}>
                 <View style={[s.subTileIcon, { backgroundColor: 'rgba(236, 72, 153, 0.24)', borderColor: 'rgba(244, 114, 182, 0.5)' }]}>
                   <Ionicons name="qr-code" size={18} color="#F9A8D4" />
                 </View>
-                <Text style={s.subTileText} numberOfLines={1}>My QR</Text>
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>My QR</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/news')} style={s.subTile}>
                 <View style={[s.subTileIcon, { backgroundColor: 'rgba(245, 158, 11, 0.24)', borderColor: 'rgba(251, 191, 36, 0.5)' }]}>
                   <Ionicons name="sparkles" size={18} color="#FDE68A" />
                 </View>
-                <Text style={s.subTileText} numberOfLines={1}>AI Pulse</Text>
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>AI Pulse</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/wallets')} style={s.subTile}>
                 <View style={[s.subTileIcon, { backgroundColor: 'rgba(20, 184, 166, 0.24)', borderColor: 'rgba(45, 212, 191, 0.5)' }]}>
                   <Ionicons name="wallet" size={18} color="#99F6E4" />
                 </View>
-                <Text style={s.subTileText} numberOfLines={1}>{walletCards.length}/3 Wallets</Text>
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
           </View>
@@ -705,7 +713,7 @@ const s = StyleSheet.create({
   },
   actionPill: {
     flex: 1,
-    height: 48,
+    height: 46,
     borderRadius: 999,
     backgroundColor: 'rgba(36, 25, 72, 0.96)',
     borderWidth: 1.2,
@@ -713,16 +721,17 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    paddingHorizontal: 6,
+    gap: 5,
   },
   actionIconBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionPillText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  actionPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', flexShrink: 1 },
   subActionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -235,12 +235,12 @@ export default function Wallets() {
                   opacity: active ? 1 : 0.72,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{sItem.name}</Text>
-                <Text style={{ color: sItem.accent, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{sItem.colorName}</Text>
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, marginTop: 8 }} numberOfLines={1}>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{sItem.name}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: sItem.accent, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{sItem.colorName}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, marginTop: 8 }}>
                   {card ? fmtLocal(card.totalLocal, sym) : 'Empty'}
                 </Text>
-                <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 10, marginTop: 2 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 10, marginTop: 2 }}>
                   {card ? `${card.chains.length} chain${card.chains.length > 1 ? 's' : ''}` : '+ Tap to add'}
                 </Text>
               </Pressable>

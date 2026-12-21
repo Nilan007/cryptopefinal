@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Dimensions,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,9 +20,8 @@ import { useAuth } from '../lib/auth';
 const ONBOARD_WALLET = require('../../assets/onboarding-wallet.jpg');
 const ONBOARD_COINS = require('../../assets/onboarding-coins.jpg');
 
-const { height: SCREEN_H } = Dimensions.get('window');
-
 export default function Login() {
+  const { height: screenH } = useWindowDimensions();
   const { requestOtp, verifyOtp } = useAuth();
   const [stage, setStage] = useState<'slide1' | 'slide2' | 'phone' | 'otp'>('slide1');
   const [phone, setPhone] = useState('');
@@ -88,7 +87,7 @@ export default function Login() {
           </SafeAreaView>
 
           {/* Bottom Frosted Violet Glass Card (100% matched to Screenshot 3) */}
-          <View style={s.bottomCardWrap}>
+          <View style={[s.bottomCardWrap, { minHeight: Math.min(300, Math.max(240, screenH * 0.34)) }]}>
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
               <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 360 320">
                 <Defs>
@@ -224,7 +223,6 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     borderTopWidth: 1,
     borderColor: 'rgba(196, 181, 253, 0.25)',
-    minHeight: Math.min(310, SCREEN_H * 0.36),
   },
   bottomCardInner: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24 },
   onboardTitle: { fontSize: 30, fontWeight: '800', color: '#FFFFFF', lineHeight: 36, letterSpacing: -0.3 },
