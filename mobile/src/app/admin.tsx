@@ -229,7 +229,7 @@ export default function AdminPanel() {
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    backgroundColor: sw.treasuryVerified ? '#ECFDF5' : '#FFFBEB',
+                    backgroundColor: sw.treasuryVerified ? 'rgba(34, 197, 94, 0.16)' : 'rgba(245, 158, 11, 0.16)',
                     padding: 8,
                     borderRadius: 10,
                     marginBottom: 8,
@@ -379,10 +379,10 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 
 function StatusTag({ status }: { status: SwapRecord['status'] }) {
   const map: Record<string, { bg: string; fg: string; label: string }> = {
-    COMPLETED: { bg: '#ECFDF5', fg: C.success, label: 'SUCCESS' },
-    VERIFIED: { bg: '#E0F2FE', fg: C.primary, label: 'VERIFIED' },
-    FAILED: { bg: '#FEF2F2', fg: C.danger, label: 'FAILED' },
-    PENDING_VERIFY: { bg: '#FFFBEB', fg: C.warning, label: 'PENDING' },
+    COMPLETED: { bg: 'rgba(34, 197, 94, 0.2)', fg: '#4ADE80', label: 'SUCCESS' },
+    VERIFIED: { bg: 'rgba(56, 189, 248, 0.2)', fg: '#7DD3FC', label: 'VERIFIED' },
+    FAILED: { bg: 'rgba(239, 68, 68, 0.2)', fg: '#F87171', label: 'FAILED' },
+    PENDING_VERIFY: { bg: 'rgba(245, 158, 11, 0.2)', fg: '#FCD34D', label: 'PENDING' },
   };
   const m = map[status] ?? map.PENDING_VERIFY;
   return (
@@ -406,14 +406,14 @@ const s = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 14 },
   kpiCard: {
     width: '48.5%',
-    backgroundColor: '#fff',
+    backgroundColor: C.card,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: C.border,
   },
-  tabBar: { flexDirection: 'row', backgroundColor: '#E2E8F0', borderRadius: 14, padding: 4, marginBottom: 14 },
+  tabBar: { flexDirection: 'row', backgroundColor: C.card, borderRadius: 14, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: C.border },
   tabBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 11, gap: 5 },
   tabActive: { backgroundColor: C.navy },
   tabText: { fontSize: 12, fontWeight: '800', color: C.muted },
@@ -431,7 +431,7 @@ const s = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: C.card,
     borderRadius: 12,
     paddingHorizontal: 12,
     borderWidth: 1,

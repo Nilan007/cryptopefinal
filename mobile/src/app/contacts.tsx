@@ -32,7 +32,7 @@ export default function Contacts() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#fff' }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
         <View style={s.header}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <View>
@@ -125,7 +125,7 @@ export default function Contacts() {
 }
 
 const s = StyleSheet.create({
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.border },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, backgroundColor: C.navy, borderBottomWidth: 1, borderBottomColor: C.border },
   title: { fontSize: 22, fontWeight: '900', color: C.text },
   newPayBtn: {
     flexDirection: 'row',
@@ -147,7 +147,7 @@ const s = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: C.card,
     padding: 14,
     borderRadius: 16,
     marginBottom: 10,
@@ -155,5 +155,5 @@ const s = StyleSheet.create({
     borderColor: C.border,
   },
   avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  netPill: { backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  netPill: { backgroundColor: 'rgba(34, 197, 94, 0.16)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
 });

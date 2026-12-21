@@ -88,13 +88,13 @@ export default function Result() {
 
   const shareReceipt = () => {
     const lines = [
-      `CryptoPay Receipt — ${meta.title}`,
+      `CryptoPe Receipt — ${meta.title}`,
       `Amount: ${tx.amount} ${tx.asset}${tx.inrValue !== null ? ` (${fmtInr(tx.inrValue)})` : ''}`,
-      `Currency / Network: ${tx.asset} (${tx.network ?? 'CryptoPay'})`,
-      `CryptoPay Transaction ID: ${tx.cpayTxId}`,
+      `Currency / Network: ${tx.asset} (${tx.network ?? 'CryptoPe'})`,
+      `CryptoPe Transaction ID: ${tx.cpayTxId}`,
       `Date & Time: ${fullDateTime}`,
-      `From CryptoPay ID: ${tx.from?.payId ?? 'External Wallet'}`,
-      `To CryptoPay ID: ${tx.to?.payId ?? 'External Wallet'}`,
+      `From CryptoPe ID: ${tx.from?.payId ?? 'External Wallet'}`,
+      `To CryptoPe ID: ${tx.to?.payId ?? 'External Wallet'}`,
       tx.from?.address ? `From Wallet: ${tx.from.address}` : null,
       tx.to?.address ? `To Wallet: ${tx.to.address}` : null,
       `Network Fee: ${tx.fee === '0' ? 'Paid in wallet gas (0 platform fee)' : `${tx.fee} ${tx.asset}`}`,
@@ -175,12 +175,12 @@ export default function Result() {
           <Text style={{ fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 12 }}>Transfer Details</Text>
 
           <DetailRow
-            label="CryptoPay Transaction ID"
+            label="CryptoPe Transaction ID"
             value={tx.cpayTxId}
             copied={copiedKey === 'cpayId'}
             onCopy={() => copy('cpayId', tx.cpayTxId)}
           />
-          <DetailRow label="Currency Transferred" value={`${tx.amount} ${tx.asset} (${tx.network ?? 'CryptoPay'})`} />
+          <DetailRow label="Currency Transferred" value={`${tx.amount} ${tx.asset} (${tx.network ?? 'CryptoPe'})`} />
           <DetailRow
             label="Network Fee"
             value={tx.fee === '0' ? 'Paid in wallet gas (0% platform fee)' : `${tx.fee} ${tx.asset}`}

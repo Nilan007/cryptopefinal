@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: cryptope-api
+    runtime: node
+    rootDir: backend
+    plan: starter
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run migrate:prod && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NETWORK
+        value: mainnet
+      - key: DEV_EXPOSE_OTP
+        value: "false"
+      - key: SMS_PROVIDER
+        value: twilio
+      - key: ADMIN_PHONES
+        value: "+917502774016"
+      - key: GITHUB_REPO
+        value: "Nilan007/cryptopefinal"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

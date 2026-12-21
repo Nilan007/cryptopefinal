@@ -1,0 +1,69 @@
+name: Auto Build & Release CryptoPe Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Write mobile .env from GitHub Secrets
+        working-directory: mobile
+        run: |
+          cat << 'EOF' > .env
+          EXPO_PUBLIC_API_URL=${{ secrets.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_WC_PROJECT_ID=${{ secrets.EXPO_PUBLIC_WC_PROJECT_ID }}
+          EXPO_PUBLIC_NETWORK=mainnet
+          EOF
+
+      - name: Read app version from mobile/app.json
+        id: ver
+        run: |
+          VERSION=$(node -e "console.log(require('./mobile/app.json').expo.version)")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Prebuild Android project & build Release APK
+        working-directory: mobile
+        run: |
+          npx expo prebuild -p android --non-interactive
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Publish GitHub Release (triggers in-app update prompt)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: CryptoPe ${{ steps.ver.outputs.tag }}
+          body: |
+            New CryptoPe update (${{ steps.ver.outputs.tag }}) is ready!
+            Tap Update Now to download and install the latest CryptoPe Android APK.
+          files: mobile/android/app/build/outputs/apk/release/app-release.apk
+          make_latest: true

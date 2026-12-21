@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ImageSourcePropType, Pressable, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BottomNav, Button, C, Card, Chip, ErrorText, Field, Screen, shortAddr, Sub, Title } from '../components/ui';
-import { api, LinkedWallet, Network } from '../lib/api';
+import { BottomNav, Button, C, Card, Chip, ErrorText, Field, fmtLocal, Screen, shortAddr, Sub, Title } from '../components/ui';
+import { api, Balances, LinkedWallet, Network, WalletSlot } from '../lib/api';
 import {
   connectWallet,
   disconnectWalletConnect,
@@ -17,30 +17,40 @@ const CHAINS: { id: Network; label: string; placeholder: string }[] = [
   { id: 'BSC', label: 'BSC (BNB / USDT)', placeholder: '0x...' },
   { id: 'TRON', label: 'TRON (USDT)', placeholder: 'T...' },
   { id: 'SOL', label: 'Solana (SOL)', placeholder: 'Solana address...' },
-  { id: 'BTC', label: 'Bitcoin (BTC)', placeholder: 'bc1... or tb1...' },
+  { id: 'BTC', label: 'Bitcoin (BTC)', placeholder: 'bc1... or 1...' },
 ];
 
-function WalletLogo({ logo, badge, color, size = 40 }: { logo?: string; badge: string; color: string; size?: number }) {
-  const [err, setErr] = useState(false);
-  if (logo && !err) {
-    return (
-      <Image
-        source={{ uri: logo }}
-        onError={() => setErr(true)}
-        style={{ width: size, height: size, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.border, marginRight: 12 }}
-        resizeMode="contain"
-      />
-    );
-  }
+const SLOTS: { slot: WalletSlot; name: string; colorName: string; bg: string; border: string; accent: string }[] = [
+  { slot: 1, name: 'Wallet 1', colorName: 'Navy', bg: '#0D2259', border: '#60A5FA', accent: '#93C5FD' },
+  { slot: 2, name: 'Wallet 2', colorName: 'Orange', bg: '#C2410C', border: '#FB923C', accent: '#FED7AA' },
+  { slot: 3, name: 'Wallet 3', colorName: 'Tether Green', bg: '#0F766E', border: '#34D399', accent: '#A7F3D0' },
+];
+
+function WalletLogo({ logo, size = 42 }: { logo: ImageSourcePropType; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: color, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>{badge}</Text>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 12,
+        backgroundColor: '#FFFFFF',
+        marginRight: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        padding: 4,
+      }}
+    >
+      <Image source={logo} style={{ width: size - 8, height: size - 8, borderRadius: 8 }} resizeMode="contain" />
     </View>
   );
 }
 
 export default function Wallets() {
+  const [selectedSlot, setSelectedSlot] = useState<WalletSlot>(1);
   const [wallets, setWallets] = useState<LinkedWallet[]>([]);
+  const [bal, setBal] = useState<Balances | null>(null);
+  const [checkingBal, setCheckingBal] = useState(false);
   const [wcConnected, setWcConnected] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<WalletProviderId | null>(null);
   const [walletSearch, setWalletSearch] = useState('');
@@ -53,8 +63,13 @@ export default function Wallets() {
 
   const load = useCallback(async () => {
     try {
-      const [res, session] = await Promise.all([api.get<{ wallets: LinkedWallet[] }>('/v1/wallets'), getActiveSession()]);
+      const [res, b, session] = await Promise.all([
+        api.get<{ wallets: LinkedWallet[] }>('/v1/wallets'),
+        api.get<Balances>('/v1/wallet/balances').catch(() => null),
+        getActiveSession(),
+      ]);
       setWallets(res.wallets);
+      if (b) setBal(b);
       setWcConnected(session?.peer?.metadata?.name ?? null);
     } catch (e: any) {
       setError(e.message);
@@ -67,11 +82,21 @@ export default function Wallets() {
     }, [load]),
   );
 
+  const onCheckBalances = async () => {
+    setCheckingBal(true);
+    await load();
+    setCheckingBal(false);
+  };
+
   const filteredWallets = useMemo(() => {
     const q = walletSearch.trim().toLowerCase();
     if (!q) return WALLET_APPS;
     return WALLET_APPS.filter((w) => w.name.toLowerCase().includes(q) || w.subtitle.toLowerCase().includes(q));
   }, [walletSearch]);
+
+  const slotWallets = useMemo(() => wallets.filter((w) => (w.walletSlot ?? 1) === selectedSlot), [wallets, selectedSlot]);
+  const slotMeta = SLOTS.find((s) => s.slot === selectedSlot)!;
+  const sym = bal?.currencySymbol ?? '₹';
 
   const onConnect = async (provider: WalletProviderId) => {
     setError(null);
@@ -80,11 +105,13 @@ export default function Wallets() {
     try {
       const { accounts, walletName } = await connectWallet(provider);
       const res = await api.post<{ wallets: LinkedWallet[] }>('/v1/wallets/link', {
-        wallets: accounts.map((a) => ({ ...a, label: walletName })),
+        walletSlot: selectedSlot,
+        wallets: accounts.map((a) => ({ ...a, walletSlot: selectedSlot, label: walletName })),
       });
       setWallets(res.wallets);
       setWcConnected(walletName);
-      setNotice(`Connected ${walletName} (${accounts.map((a) => a.chain).join(', ')})`);
+      setNotice(`Connected ${walletName} into Wallet ${selectedSlot} (${accounts.map((a) => a.chain).join(', ')})`);
+      load();
     } catch (e: any) {
       setError(e.message ?? 'Could not connect wallet');
     } finally {
@@ -99,11 +126,13 @@ export default function Wallets() {
     try {
       const appName = WALLET_APPS.find((w) => w.id === manualProvider)?.name ?? 'Wallet';
       const res = await api.post<{ wallets: LinkedWallet[] }>('/v1/wallets/link', {
-        wallets: [{ chain, address: manualAddr.trim(), walletProvider: manualProvider, label: appName }],
+        walletSlot: selectedSlot,
+        wallets: [{ walletSlot: selectedSlot, chain, address: manualAddr.trim(), walletProvider: manualProvider, label: appName }],
       });
       setWallets(res.wallets);
       setManualAddr('');
-      setNotice(`Linked ${chain} address from ${appName}`);
+      setNotice(`Linked ${chain} address to Wallet ${selectedSlot} (${appName})`);
+      load();
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -112,15 +141,35 @@ export default function Wallets() {
   };
 
   const onUnlink = (w: LinkedWallet) => {
-    Alert.alert(`Unlink ${w.chain} wallet?`, `Remove ${shortAddr(w.address)} from your Pay ID?`, [
+    Alert.alert(`Unlink ${w.chain} from Wallet ${w.walletSlot}?`, `Remove ${shortAddr(w.address)}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Unlink',
         style: 'destructive',
         onPress: async () => {
           try {
-            const res = await api.delete<{ wallets: LinkedWallet[] }>(`/v1/wallets/${w.chain}`);
+            const res = await api.delete<{ wallets: LinkedWallet[] }>(`/v1/wallets/${w.chain}?slot=${w.walletSlot}`);
             setWallets(res.wallets);
+            load();
+          } catch (e: any) {
+            setError(e.message);
+          }
+        },
+      },
+    ]);
+  };
+
+  const onClearSlot = (slot: WalletSlot) => {
+    Alert.alert(`Disconnect Wallet ${slot}?`, `Remove all linked chains from Wallet ${slot}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Disconnect',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const res = await api.delete<{ wallets: LinkedWallet[] }>(`/v1/wallets/slot/${slot}`);
+            setWallets(res.wallets);
+            load();
           } catch (e: any) {
             setError(e.message);
           }
@@ -139,47 +188,111 @@ export default function Wallets() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen>
-        <Title>Connect Any Crypto Wallet</Title>
-        <Sub>
-          Connect any wallet via WalletConnect v2. Your keys stay inside your wallet — every payment pops up your wallet for 1-tap approval.
-        </Sub>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <Title>My 3 Crypto Wallets</Title>
+          <Pressable
+            onPress={onCheckBalances}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: 'rgba(139, 92, 246, 0.2)',
+              borderWidth: 1,
+              borderColor: 'rgba(167, 139, 250, 0.4)',
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 999,
+            }}
+          >
+            {checkingBal ? <ActivityIndicator size="small" color="#E9D5FF" /> : <Ionicons name="refresh" size={14} color="#E9D5FF" />}
+            <Text style={{ color: '#E9D5FF', fontSize: 11, fontWeight: '700', marginLeft: 5 }}>Check Balance</Text>
+          </Pressable>
+        </View>
+        <Sub>Connect up to 3 self-custody wallets (Navy · Orange · Tether Green), check live balances, and pick any wallet when paying.</Sub>
 
         {notice ? (
-          <Card style={{ backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }}>
-            <Text style={{ color: C.success, fontWeight: '700' }}>{notice}</Text>
+          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.4)' }}>
+            <Text style={{ color: '#4ADE80', fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}
         <ErrorText>{error}</ErrorText>
 
-        {/* Linked to Pay ID */}
-        <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>Linked to Your Pay ID</Text>
-        <Card>
-          {wallets.length === 0 ? (
-            <Text style={{ color: C.muted }}>No wallet linked yet. Pick any wallet below to connect.</Text>
+        {/* 3 Wallet Slot Selector Cards (Wallet 1 Navy, Wallet 2 Orange, Wallet 3 Tether Green) */}
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+          {SLOTS.map((sItem) => {
+            const card = bal?.walletCards?.find((c) => c.slot === sItem.slot);
+            const active = selectedSlot === sItem.slot;
+            return (
+              <Pressable
+                key={sItem.slot}
+                onPress={() => setSelectedSlot(sItem.slot)}
+                style={{
+                  flex: 1,
+                  backgroundColor: sItem.bg,
+                  borderRadius: 16,
+                  padding: 12,
+                  borderWidth: active ? 2 : 1,
+                  borderColor: active ? '#FFFFFF' : sItem.border,
+                  opacity: active ? 1 : 0.72,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{sItem.name}</Text>
+                <Text style={{ color: sItem.accent, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{sItem.colorName}</Text>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, marginTop: 8 }} numberOfLines={1}>
+                  {card ? fmtLocal(card.totalLocal, sym) : 'Empty'}
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 10, marginTop: 2 }}>
+                  {card ? `${card.chains.length} chain${card.chains.length > 1 ? 's' : ''}` : '+ Tap to add'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Active Slot Linked Chains */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <Text style={{ fontWeight: '800', fontSize: 15, color: C.text }}>
+            {slotMeta.name} ({slotMeta.colorName}) · Linked Networks
+          </Text>
+          {slotWallets.length > 0 ? (
+            <Pressable onPress={() => onClearSlot(selectedSlot)}>
+              <Text style={{ color: '#F87171', fontSize: 12, fontWeight: '700' }}>Clear Slot</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Card style={{ borderColor: slotMeta.border }}>
+          {slotWallets.length === 0 ? (
+            <Text style={{ color: C.muted }}>
+              {slotMeta.name} is empty. Pick any wallet app below or paste a public address to connect it.
+            </Text>
           ) : (
-            wallets.map((w, i) => {
+            slotWallets.map((w, i) => {
               const app = WALLET_APPS.find((a) => a.id === w.walletProvider);
               return (
                 <View
-                  key={w.chain}
+                  key={`${w.walletSlot}-${w.chain}`}
                   style={[
                     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
                     i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
                   ]}
                 >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 11,
-                      backgroundColor: app?.color ?? C.primary,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginRight: 10,
-                    }}
-                  >
-                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>{app?.badge ?? w.chain}</Text>
-                  </View>
+                  {app ? (
+                    <WalletLogo logo={app.logo} size={36} />
+                  ) : (
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 11,
+                        backgroundColor: slotMeta.bg,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 10,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 11 }}>{w.chain}</Text>
+                    </View>
+                  )}
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontWeight: '800', color: C.text }}>
                       {w.chain} · {w.label || w.walletProvider}
@@ -187,7 +300,7 @@ export default function Wallets() {
                     <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }}>{shortAddr(w.address)}</Text>
                   </View>
                   <Pressable onPress={() => onUnlink(w)} hitSlop={8}>
-                    <Ionicons name="trash-outline" size={18} color={C.danger} />
+                    <Ionicons name="trash-outline" size={18} color="#F87171" />
                   </Pressable>
                 </View>
               );
@@ -205,13 +318,13 @@ export default function Wallets() {
 
         {/* All Market Wallets via WalletConnect v2 */}
         <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>
-          All Wallets ({WALLET_APPS.length}+ via WalletConnect)
+          Connect to {slotMeta.name} ({WALLET_APPS.length}+ Wallets)
         </Text>
         {!hasWalletConnectProjectId() ? (
-          <Card style={{ backgroundColor: '#FFFBEB', borderColor: '#FCD34D' }}>
-            <Text style={{ fontWeight: '700', color: C.text }}>Add WalletConnect Project ID for 1-Tap Pairing</Text>
+          <Card style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderColor: 'rgba(245, 158, 11, 0.4)' }}>
+            <Text style={{ fontWeight: '700', color: '#FDE68A' }}>WalletConnect Ready</Text>
             <Text style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
-              Set EXPO_PUBLIC_WC_PROJECT_ID (free at cloud.reown.com) in mobile/.env, or link your public wallet address below.
+              Set EXPO_PUBLIC_WC_PROJECT_ID in mobile/.env, or link your public wallet address below.
             </Text>
           </Card>
         ) : null}
@@ -220,7 +333,7 @@ export default function Wallets() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: '#fff',
+            backgroundColor: 'rgba(19, 15, 36, 0.92)',
             borderRadius: 14,
             paddingHorizontal: 12,
             borderWidth: 1,
@@ -233,7 +346,7 @@ export default function Wallets() {
             value={walletSearch}
             onChangeText={setWalletSearch}
             placeholder="Search Trust, MetaMask, Phantom, OKX, Ledger..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7E7899"
             style={{ flex: 1, height: 44, fontSize: 14, color: C.text }}
           />
         </View>
@@ -249,23 +362,25 @@ export default function Wallets() {
                 i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
               ]}
             >
-              <WalletLogo logo={app.logo} badge={app.badge} color={app.color} size={42} />
+              <WalletLogo logo={app.logo} size={42} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: '800', fontSize: 14, color: C.text }}>{app.name}</Text>
                 <Text style={{ color: C.muted, fontSize: 11, marginTop: 2 }}>{app.subtitle}</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: C.primary, fontWeight: '800', fontSize: 12 }}>
-                  {connecting === app.id ? 'Opening…' : 'Connect'}
+                <Text style={{ color: '#C4B5FD', fontWeight: '800', fontSize: 12 }}>
+                  {connecting === app.id ? 'Opening…' : `Link #${selectedSlot}`}
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color={C.primary} style={{ marginLeft: 2 }} />
+                <Ionicons name="chevron-forward" size={16} color="#C4B5FD" style={{ marginLeft: 2 }} />
               </View>
             </Pressable>
           ))}
         </Card>
 
-        {/* Manual public address linking */}
-        <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>Or Link Public Wallet Address</Text>
+        {/* Manual public address linking into Selected Slot */}
+        <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>
+          Or Link Public Address to {slotMeta.name}
+        </Text>
         <Card>
           <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 12 }}>Network</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
@@ -287,14 +402,19 @@ export default function Wallets() {
           </View>
 
           <Field
-            label={`${selectedChain.label} Public Address`}
+            label={`${selectedChain.label} Public Address (${slotMeta.name})`}
             value={manualAddr}
             onChangeText={setManualAddr}
             placeholder={selectedChain.placeholder}
             autoCapitalize="none"
             autoCorrect={false}
           />
-          <Button title={`Link ${chain} Address`} onPress={onSaveManual} loading={saving} disabled={manualAddr.trim().length < 20} />
+          <Button
+            title={`Link ${chain} to ${slotMeta.name}`}
+            onPress={onSaveManual}
+            loading={saving}
+            disabled={manualAddr.trim().length < 20}
+          />
         </Card>
       </Screen>
       <BottomNav active="wallets" />

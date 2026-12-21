@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { AssetIcon, BottomNav, Button, C, Card, Chip, ErrorText, Field, Screen, shortAddr } from '../components/ui';
-import { api, Asset, Balances, Network } from '../lib/api';
+import { AssetIcon, BottomNav, Button, C, Card, Chip, ErrorText, Field, fmtLocal, Screen, shortAddr } from '../components/ui';
+import { api, Asset, Balances, Network, WalletSlot } from '../lib/api';
 
 type Resolved =
   | { kind: 'user'; payId: string | null; name: string | null; networks: Network[]; addresses: Partial<Record<Network, string>> }
@@ -10,14 +10,29 @@ type Resolved =
 
 const ASSET_NETWORKS: Record<Asset, Network[]> = { BTC: ['BTC'], BNB: ['BSC'], SOL: ['SOL'], USDT: ['BSC', 'TRON'] };
 const NETWORK_LABEL: Record<Network, string> = { BTC: 'Bitcoin', BSC: 'BNB Smart Chain (BEP-20)', SOL: 'Solana', TRON: 'TRON (TRC-20)' };
+const SLOT_COLORS: Record<'navy' | 'orange' | 'tether', { bg: string; border: string }> = {
+  navy: { bg: '#0D2259', border: '#60A5FA' },
+  orange: { bg: '#C2410C', border: '#FB923C' },
+  tether: { bg: '#0F766E', border: '#34D399' },
+};
 
 export default function Pay() {
-  const params = useLocalSearchParams<{ to?: string; amount?: string; asset?: string; network?: string; note?: string }>();
+  const params = useLocalSearchParams<{
+    to?: string;
+    amount?: string;
+    asset?: string;
+    network?: string;
+    note?: string;
+    walletSlot?: string;
+  }>();
   const [to, setTo] = useState(params.to ?? '');
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [resolving, setResolving] = useState(false);
   const [asset, setAsset] = useState<Asset>((params.asset as Asset) ?? 'USDT');
   const [network, setNetwork] = useState<Network | undefined>(params.network as Network | undefined);
+  const [walletSlot, setWalletSlot] = useState<WalletSlot>(
+    params.walletSlot === '2' ? 2 : params.walletSlot === '3' ? 3 : 1,
+  );
   const [amount, setAmount] = useState(params.amount ?? '');
   const [note, setNote] = useState(params.note ?? '');
   const [bal, setBal] = useState<Balances | null>(null);
@@ -25,8 +40,16 @@ export default function Pay() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get<Balances>('/v1/wallet/balances').then(setBal).catch(() => undefined);
-  }, []);
+    api
+      .get<Balances>('/v1/wallet/balances')
+      .then((b) => {
+        setBal(b);
+        if (!params.walletSlot && b.walletCards?.length) {
+          setWalletSlot(b.walletCards[0].slot);
+        }
+      })
+      .catch(() => undefined);
+  }, [params.walletSlot]);
 
   // Resolve the recipient as the user types (debounced)
   useEffect(() => {
@@ -45,6 +68,9 @@ export default function Pay() {
     }, 500);
     return () => clearTimeout(t);
   }, [to]);
+
+  const walletCards = bal?.walletCards ?? [];
+  const activeWalletCard = walletCards.find((c) => c.slot === walletSlot) ?? walletCards[0] ?? null;
 
   // Only offer assets/networks that the recipient's linked wallet (or external address) can receive
   const recipientNetworks = resolved?.networks ?? [];
@@ -70,16 +96,23 @@ export default function Pay() {
     }
   }, [networkOptions, network]);
 
-  const available = bal?.assets.find((a) => a.asset === asset)?.available ?? '0';
+  const available =
+    activeWalletCard?.assets.find((a) => a.asset === asset)?.available ??
+    bal?.assets.find((a) => a.asset === asset)?.available ??
+    '0';
+  const sym = bal?.currencySymbol ?? '₹';
   const recipientMissingWallet = resolved?.kind === 'user' && resolved.networks.length === 0;
 
   const next = async () => {
     setError(null);
     setBusy(true);
     try {
-      const body = { to: to.trim(), asset, amount, note: note || undefined, network };
-      await api.post('/v1/pay/prepare', body); // validates recipient + linked wallet + builds unsigned tx
-      router.push({ pathname: '/confirm', params: { to: body.to, asset, amount, note: note || '', network: network ?? '' } });
+      const body = { to: to.trim(), asset, amount, note: note || undefined, network, walletSlot };
+      await api.post('/v1/pay/prepare', body);
+      router.push({
+        pathname: '/confirm',
+        params: { to: body.to, asset, amount, note: note || '', network: network ?? '', walletSlot: String(walletSlot) },
+      });
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -90,81 +123,120 @@ export default function Pay() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen>
-      <Field
-        label="Pay to"
-        value={to}
-        onChangeText={setTo}
-        placeholder="Pay ID, phone number or wallet address"
-        autoCapitalize="none"
-        autoCorrect={false}
-      />
-      {resolving ? <Text style={{ color: C.muted, marginTop: -6, marginBottom: 12 }}>Checking…</Text> : null}
-
-      {resolved?.kind === 'user' ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontWeight: '800', color: C.primary, fontSize: 18 }}>{(resolved.name ?? '?').charAt(0).toUpperCase()}</Text>
+        {/* Multi-Wallet Picker (Wallet 1 Navy, Wallet 2 Orange, Wallet 3 Tether Green) */}
+        {walletCards.length > 0 ? (
+          <View style={{ marginBottom: 14 }}>
+            <Text style={{ fontWeight: '700', color: '#B4AECB', marginBottom: 8, fontSize: 13 }}>Select Wallet to Pay From</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {walletCards.map((wc) => {
+                const active = wc.slot === walletSlot;
+                const pal = SLOT_COLORS[wc.theme];
+                return (
+                  <Pressable
+                    key={wc.slot}
+                    onPress={() => setWalletSlot(wc.slot)}
+                    style={{
+                      flex: 1,
+                      backgroundColor: pal.bg,
+                      borderRadius: 14,
+                      padding: 10,
+                      borderWidth: active ? 2 : 1,
+                      borderColor: active ? '#FFFFFF' : pal.border,
+                      opacity: active ? 1 : 0.72,
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{wc.name}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+                      {fmtLocal(wc.totalLocal, sym)}
+                    </Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 10, marginTop: 2 }} numberOfLines={1}>
+                      {wc.chains.join(' · ')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-          <View style={{ marginLeft: 12, flex: 1 }}>
-            <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }}>{resolved.name ?? 'CryptoPay user'} ✓</Text>
-            <Text style={{ color: C.muted }}>{resolved.payId}</Text>
-            <Text style={{ color: recipientMissingWallet ? C.danger : C.success, fontSize: 12, marginTop: 2, fontWeight: '600' }}>
-              {recipientMissingWallet ? 'Has not linked a wallet yet' : `Wallet linked: ${resolved.networks.join(' · ')}`}
+        ) : null}
+
+        <Field
+          label="Pay to"
+          value={to}
+          onChangeText={setTo}
+          placeholder="Pay ID, phone number or wallet address"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        {resolving ? <Text style={{ color: C.muted, marginTop: -6, marginBottom: 12 }}>Checking…</Text> : null}
+
+        {resolved?.kind === 'user' ? (
+          <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontWeight: '800', color: '#E9D5FF', fontSize: 18 }}>{(resolved.name ?? '?').charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ marginLeft: 12, flex: 1 }}>
+              <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }}>{resolved.name ?? 'CryptoPe user'} ✓</Text>
+              <Text style={{ color: C.muted }}>{resolved.payId}</Text>
+              <Text style={{ color: recipientMissingWallet ? '#F87171' : C.success, fontSize: 12, marginTop: 2, fontWeight: '600' }}>
+                {recipientMissingWallet ? 'Has not linked a wallet yet' : `Wallet linked: ${resolved.networks.join(' · ')}`}
+              </Text>
+            </View>
+          </Card>
+        ) : null}
+
+        {resolved?.kind === 'external' ? (
+          <Card style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderColor: 'rgba(245, 158, 11, 0.4)' }}>
+            <Text style={{ fontWeight: '700', color: '#FDE68A' }}>External wallet</Text>
+            <Text style={{ color: C.muted, marginTop: 2 }}>{shortAddr(resolved.address)}</Text>
+            <Text style={{ color: C.warning, marginTop: 6, fontSize: 12 }}>
+              Direct on-chain transfer via your connected wallet. Double-check the address.
             </Text>
-          </View>
-        </Card>
-      ) : null}
+          </Card>
+        ) : null}
 
-      {resolved?.kind === 'external' ? (
-        <Card style={{ backgroundColor: '#FFFBEB', borderColor: '#FCD34D' }}>
-          <Text style={{ fontWeight: '700', color: C.text }}>External wallet</Text>
-          <Text style={{ color: C.muted, marginTop: 2 }}>{shortAddr(resolved.address)}</Text>
-          <Text style={{ color: C.warning, marginTop: 6, fontSize: 12 }}>
-            Direct on-chain transfer via your connected wallet. Double-check the address.
+        <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 13 }}>Asset</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
+          {availableAssets.map((a) => (
+            <Chip key={a} label={a} active={asset === a} onPress={() => setAsset(a)} />
+          ))}
+        </View>
+
+        {networkOptions.length > 0 ? (
+          <>
+            <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 13 }}>Select Network</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
+              {networkOptions.map((n) => (
+                <Chip key={n} label={NETWORK_LABEL[n]} active={network === n} onPress={() => setNetwork(n)} />
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, marginTop: 4 }}>
+          <AssetIcon asset={asset} size={26} />
+          <Text style={{ marginLeft: 8, color: C.muted }}>
+            {activeWalletCard ? `${activeWalletCard.name} balance: ` : 'Wallet balance: '}
+            <Text style={{ fontWeight: '700', color: C.text }}>
+              {available} {asset}
+            </Text>
           </Text>
-        </Card>
-      ) : null}
-
-      <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 13 }}>Asset</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
-        {availableAssets.map((a) => (
-          <Chip key={a} label={a} active={asset === a} onPress={() => setAsset(a)} />
-        ))}
-      </View>
-
-      {networkOptions.length > 0 ? (
-        <>
-          <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 13 }}>Network</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
-            {networkOptions.map((n) => (
-              <Chip key={n} label={NETWORK_LABEL[n]} active={network === n} onPress={() => setNetwork(n)} />
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, marginTop: 4 }}>
-        <AssetIcon asset={asset} size={26} />
-        <Text style={{ marginLeft: 8, color: C.muted }}>
-          Wallet balance: <Text style={{ fontWeight: '700', color: C.text }}>{available} {asset}</Text>
-        </Text>
-      </View>
-      <Field
-        label="Amount"
-        value={amount}
-        onChangeText={(t) => setAmount(t.replace(',', '.').replace(/[^0-9.]/g, ''))}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        style={{ fontSize: 24, fontWeight: '800', height: 60 }}
-      />
-      <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={100} placeholder="What's this for?" />
-      <ErrorText>{error}</ErrorText>
-      <Button
-        title="Review & Approve in Wallet"
-        onPress={next}
-        loading={busy}
-        disabled={!resolved || recipientMissingWallet || !amount || Number(amount) <= 0}
-      />
+        </View>
+        <Field
+          label="Amount"
+          value={amount}
+          onChangeText={(t) => setAmount(t.replace(',', '.').replace(/[^0-9.]/g, ''))}
+          keyboardType="decimal-pad"
+          placeholder="0.00"
+          style={{ fontSize: 24, fontWeight: '800', height: 60 }}
+        />
+        <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={100} placeholder="What's this for?" />
+        <ErrorText>{error}</ErrorText>
+        <Button
+          title="Review & Approve in Wallet"
+          onPress={next}
+          loading={busy}
+          disabled={!resolved || recipientMissingWallet || !amount || Number(amount) <= 0}
+        />
       </Screen>
       <BottomNav active="contacts" />
     </View>

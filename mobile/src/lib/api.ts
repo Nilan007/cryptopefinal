@@ -101,12 +101,36 @@ export interface Profile {
   isAdmin?: boolean;
 }
 
+export type WalletSlot = 1 | 2 | 3;
+
 export interface LinkedWallet {
+  walletSlot: WalletSlot;
   chain: Network;
   address: string;
   walletProvider: string;
   label: string | null;
   updatedAt: string;
+}
+
+export interface WalletCard {
+  slot: WalletSlot;
+  name: string;
+  theme: 'navy' | 'orange' | 'tether';
+  provider: string;
+  label: string;
+  chains: Network[];
+  addresses: Partial<Record<Network, string>>;
+  primaryAddress: string;
+  totalInr: number;
+  totalLocal: number;
+  usdtEquivalent: number;
+  assets: {
+    asset: Asset;
+    available: string;
+    inrValue: number;
+    localValue: number;
+    networks: { network: Network; balance: string; ok: boolean }[];
+  }[];
 }
 
 export interface Balances {
@@ -117,15 +141,17 @@ export interface Balances {
   currencySymbol?: string;
   hasLinkedWallet: boolean;
   linkedWallets: LinkedWallet[];
+  walletCards?: WalletCard[];
   totalInr: number;
   totalLocal?: number;
+  totalUsdt?: number;
   assets: {
     asset: Asset;
     name: string;
     available: string;
     pending: string;
     linked: boolean;
-    networks: { network: Network; balance: string; ok: boolean }[];
+    networks: { network: Network; balance: string; ok: boolean; walletSlot?: WalletSlot }[];
     inrPrice: number;
     inrValue: number;
     localPrice?: number;
@@ -191,7 +217,7 @@ export type UnsignedWalletRequest =
 
 export interface PreparedPayment {
   quote: Quote;
-  senderWallet: { address: string; walletProvider: string } | null;
+  senderWallet: { address: string; walletProvider: string; walletSlot?: WalletSlot; label?: string | null } | null;
   walletRequest: UnsignedWalletRequest;
 }
 

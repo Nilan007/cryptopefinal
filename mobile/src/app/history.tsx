@@ -58,8 +58,8 @@ export default function History() {
   }, [filtered]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff' }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#fff' }}>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
         <View style={s.header}>
           <Text style={s.title}>History</Text>
           <View style={s.searchBox}>
@@ -155,7 +155,7 @@ export default function History() {
 }
 
 const s = StyleSheet.create({
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, backgroundColor: '#fff' },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, backgroundColor: C.navy },
   title: { fontSize: 24, fontWeight: '900', color: C.text, marginBottom: 12 },
   searchBox: {
     flexDirection: 'row',

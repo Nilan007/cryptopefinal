@@ -170,7 +170,7 @@ export default function Swap() {
 
       <Screen>
         {notice ? (
-          <Card style={{ backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }}>
+          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
             <Text style={{ color: C.success, fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}
@@ -290,7 +290,7 @@ export default function Swap() {
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={{ fontWeight: '800', color: C.text }}>{r.name}</Text>
-                  <View style={{ backgroundColor: r.id === 'cryptopay' ? '#ECFDF5' : C.bg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <View style={{ backgroundColor: r.id === 'cryptopay' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(139, 92, 246, 0.18)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 9, fontWeight: '800', color: r.id === 'cryptopay' ? C.success : C.muted }}>{r.badge}</Text>
                   </View>
                 </View>
@@ -379,9 +379,9 @@ export default function Swap() {
 const s = StyleSheet.create({
   sectionLabel: { fontWeight: '800', color: C.text, fontSize: 13, marginBottom: 8 },
   searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 12, paddingHorizontal: 10, borderWidth: 1, borderColor: C.border },
-  fiatPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: C.border },
+  fiatPill: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
   fiatPillActive: { backgroundColor: C.navy, borderColor: C.navy },
-  payoutBox: { backgroundColor: '#ECFDF5', borderRadius: 14, padding: 14, marginTop: 6, marginBottom: 14, borderWidth: 1, borderColor: '#A7F3D0' },
-  treasuryBox: { backgroundColor: '#fff', borderRadius: 12, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.border },
+  payoutBox: { backgroundColor: 'rgba(34, 197, 94, 0.14)', borderRadius: 14, padding: 14, marginTop: 6, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(34, 197, 94, 0.35)' },
+  treasuryBox: { backgroundColor: C.card, borderRadius: 12, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: C.border },
   provRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
 });

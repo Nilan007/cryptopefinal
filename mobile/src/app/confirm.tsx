@@ -8,15 +8,23 @@ import { api, PreparedPayment, Tx } from '../lib/api';
 import { requestWalletApproval, WALLET_APPS } from '../lib/walletConnect';
 
 export default function Confirm() {
-  const p = useLocalSearchParams<{ to: string; asset: string; amount: string; note?: string; network?: string }>();
+  const p = useLocalSearchParams<{ to: string; asset: string; amount: string; note?: string; network?: string; walletSlot?: string }>();
   const [prep, setPrep] = useState<PreparedPayment | null>(null);
   const [busy, setBusy] = useState(false);
   const [openedDeepLink, setOpenedDeepLink] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
   const [error, setError] = useState<string | null>(null);
   const idem = useRef(Crypto.randomUUID()).current;
+  const walletSlotNum = p.walletSlot ? Number(p.walletSlot) : undefined;
 
-  const body = { to: p.to, asset: p.asset, amount: p.amount, note: p.note || undefined, network: p.network || undefined };
+  const body = {
+    to: p.to,
+    asset: p.asset,
+    amount: p.amount,
+    note: p.note || undefined,
+    network: p.network || undefined,
+    walletSlot: walletSlotNum,
+  };
 
   useEffect(() => {
     api.post<PreparedPayment>('/v1/pay/prepare', body).then(setPrep).catch((e) => setError(e.message));
@@ -36,6 +44,7 @@ export default function Confirm() {
         txHash: txHash?.trim() || undefined,
         fromAddress: prep.senderWallet?.address,
         toAddress: prep.quote.recipient.address,
+        walletSlot: walletSlotNum,
         idempotencyKey: idem,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
@@ -111,10 +120,10 @@ export default function Confirm() {
         </View>
       </Card>
 
-      <Card style={{ backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }}>
-        <Text style={{ color: C.success, fontWeight: '800', fontSize: 13 }}>🔒 Self-Custody Protected</Text>
-        <Text style={{ color: C.text, fontSize: 12, marginTop: 4 }}>
-          Tapping Pay opens {walletLabel} immediately for your approval. Funds go directly wallet-to-wallet — CryptoPay never touches your private keys.
+      <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
+        <Text style={{ color: '#4ADE80', fontWeight: '800', fontSize: 13 }}>🔒 Self-Custody Protected</Text>
+        <Text style={{ color: '#E2DCF5', fontSize: 12, marginTop: 4 }}>
+          Tapping Pay opens {walletLabel} immediately for your approval. Funds go directly wallet-to-wallet — CryptoPe never touches your private keys.
         </Text>
       </Card>
 

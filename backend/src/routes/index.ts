@@ -6,6 +6,7 @@ import { getUsdToFiatRates, isAdminPhone, TOP_25_CURRENCIES } from '../lib/fiat'
 import { groqSummarize } from '../lib/groq';
 import { getMarketTicker } from '../lib/prices';
 import { one } from '../lib/db';
+import * as appVersion from '../services/appVersion';
 import * as auth from '../services/auth';
 import * as earn from '../services/earn';
 import * as news from '../services/news';
@@ -40,6 +41,7 @@ async function requireAdmin(req: FastifyRequest) {
 
 export async function registerRoutes(app: FastifyInstance) {
   app.get('/health', async () => ({ ok: true, mode: 'non-custodial' }));
+  app.get('/v1/app/version', async () => appVersion.getLatestAppVersion());
 
   // ------------ Auth (public) ------------
   app.post(
@@ -130,6 +132,7 @@ export async function registerRoutes(app: FastifyInstance) {
     r.post('/v1/wallets/link', async (req) => {
       const body = z
         .object({
+          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
           wallets: z
             .array(
               z.object({
@@ -137,21 +140,33 @@ export async function registerRoutes(app: FastifyInstance) {
                 address: z.string().min(10).max(120),
                 walletProvider: z.string().max(40).optional(),
                 label: z.string().max(60).optional(),
+                walletSlot: z.coerce.number().int().min(1).max(3).optional(),
               }),
             )
             .min(1)
             .max(10),
         })
         .parse(req.body);
-      const linked = await wallet.linkWallets(uid(req), body.wallets);
-      await audit(uid(req), 'wallets.link', req.ip, { chains: body.wallets.map((w) => w.chain) });
+      const linked = await wallet.linkWallets(uid(req), body.wallets, body.walletSlot);
+      await audit(uid(req), 'wallets.link', req.ip, {
+        slot: body.walletSlot ?? body.wallets[0]?.walletSlot ?? 1,
+        chains: body.wallets.map((w) => w.chain),
+      });
+      return { wallets: linked };
+    });
+
+    r.delete('/v1/wallets/slot/:slot', async (req) => {
+      const params = z.object({ slot: z.coerce.number().int().min(1).max(3) }).parse(req.params);
+      const linked = await wallet.unlinkWalletSlot(uid(req), params.slot);
+      await audit(uid(req), 'wallets.unlink_slot', req.ip, { slot: params.slot });
       return { wallets: linked };
     });
 
     r.delete('/v1/wallets/:chain', async (req) => {
       const params = z.object({ chain: z.string() }).parse(req.params);
-      const linked = await wallet.unlinkWallet(uid(req), params.chain);
-      await audit(uid(req), 'wallets.unlink', req.ip, { chain: params.chain });
+      const query = z.object({ slot: z.coerce.number().int().min(1).max(3).optional() }).parse(req.query);
+      const linked = await wallet.unlinkWallet(uid(req), params.chain, query.slot);
+      await audit(uid(req), 'wallets.unlink', req.ip, { chain: params.chain, slot: query.slot });
       return { wallets: linked };
     });
 
@@ -175,17 +190,32 @@ export async function registerRoutes(app: FastifyInstance) {
       network: z.string().optional(),
       amount: z.string().max(40),
       note: z.string().max(100).optional(),
+      walletSlot: z.coerce.number().int().min(1).max(3).optional(),
     });
 
     r.post('/v1/pay/quote', async (req) => {
       const b = payBody.parse(req.body);
-      return payments.quote(uid(req), { to: b.to, asset: b.asset, chain: b.network, amount: b.amount, note: b.note });
+      return payments.quote(uid(req), {
+        to: b.to,
+        asset: b.asset,
+        chain: b.network,
+        amount: b.amount,
+        note: b.note,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+      });
     });
 
     // Build unsigned tx payload for WalletConnect / wallet popup approval
     r.post('/v1/pay/prepare', async (req) => {
       const b = payBody.parse(req.body);
-      return payments.preparePayment(uid(req), { to: b.to, asset: b.asset, chain: b.network, amount: b.amount, note: b.note });
+      return payments.preparePayment(uid(req), {
+        to: b.to,
+        asset: b.asset,
+        chain: b.network,
+        amount: b.amount,
+        note: b.note,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+      });
     });
 
     // Record txHash after user approves in their connected wallet
@@ -200,10 +230,14 @@ export async function registerRoutes(app: FastifyInstance) {
           txHash: z.string().max(140).optional(),
           fromAddress: z.string().max(120).optional(),
           toAddress: z.string().max(120).optional(),
+          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
           idempotencyKey: z.string().max(80).optional(),
         })
         .parse(req.body);
-      const res = await payments.recordDirectPayment(uid(req), b);
+      const res = await payments.recordDirectPayment(uid(req), {
+        ...b,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+      });
       await audit(uid(req), 'pay.direct', req.ip, { txId: res.id, asset: res.asset, network: res.network, txHash: res.txHash });
       reply.code(201);
       return res;

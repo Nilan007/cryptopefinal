@@ -7,9 +7,9 @@ export default function Index() {
   const { loading, loggedIn, profile } = useAuth();
   if (loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#fff', fontSize: 32, fontWeight: '900', marginBottom: 16 }}>CryptoPay</Text>
-        <ActivityIndicator color="#fff" />
+      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontSize: 32, fontWeight: '900', marginBottom: 16 }}>CryptoPe</Text>
+        <ActivityIndicator color={C.primary} />
       </View>
     );
   }

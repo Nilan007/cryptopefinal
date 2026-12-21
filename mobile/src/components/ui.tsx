@@ -17,38 +17,39 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useT } from '../lib/i18n';
 
 export const CP_LOGO = require('../../assets/cp-logo.jpg');
 
-/** Fresh, unique CryptoPay Midnight-Ocean & Electric Cyan-Indigo palette (matched to CP logo) */
+/** CryptoPe Obsidian-Violet Luxury Dark Theme (matched 100% to reference design) */
 export const C = {
-  primary: '#0284C7',       // Electric Ocean-Cyan (fresh & unique)
-  indigo: '#4F46E5',        // Crisp Indigo accent
-  primaryLight: '#E0F2FE',  // Soft sky-cyan tint
-  indigoLight: '#EEF2FF',   // Soft indigo tint
-  navy: '#071033',          // CP logo deep midnight navy
-  navyCard: '#0F1D4A',      // Elevated navy surface
-  cyanGlow: '#38BDF8',      // Bright cyan highlight
-  bg: '#F1F5F9',            // Crisp slate-ice background
-  card: '#FFFFFF',
-  text: '#0F172A',          // Deep slate ink
-  muted: '#64748B',
-  border: '#E2E8F0',
-  success: '#059669',       // Emerald green
-  danger: '#DC2626',
-  warning: '#D97706',
-  info: '#2563EB',
+  primary: '#8B5CF6',                 // Electric Violet accent
+  indigo: '#7C3AED',                  // Deep Luminous Violet
+  pink: '#E07AA8',                    // Pink-Coral gradient start (CTA)
+  primaryLight: 'rgba(139, 92, 246, 0.16)',
+  indigoLight: 'rgba(124, 58, 237, 0.22)',
+  navy: '#0A0714',                    // Deep Obsidian-Violet Header
+  navyCard: '#130F24',                // Elevated Glass Surface
+  cyanGlow: '#A78BFA',                // Soft Lavender Glow
+  bg: '#06050B',                      // Obsidian Black Base
+  card: '#110E1E',                    // Dark Glass Card
+  text: '#FFFFFF',                    // Pure White Ink
+  muted: '#9B95B5',                   // Soft Lavender-Slate Muted
+  border: 'rgba(148, 120, 255, 0.18)',
+  success: '#22C55E',                 // Crisp Emerald
+  danger: '#EF4444',
+  warning: '#F59E0B',
+  info: '#38BDF8',
 };
 
 export const ASSET_COLORS: Record<string, string> = {
   BTC: '#F7931A',
   BNB: '#F0B90B',
-  SOL: '#8B5CF6',
-  USDT: '#10B981',
+  SOL: '#9945FF',
+  USDT: '#26A17B',
 };
 
 export function CpLogo({ size = 40 }: { size?: number }) {
@@ -58,11 +59,86 @@ export function CpLogo({ size = 40 }: { size?: number }) {
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.24,
+        borderRadius: size * 0.26,
         backgroundColor: C.navy,
       }}
       resizeMode="cover"
     />
+  );
+}
+
+/**
+ * Subtle luminous curved wave ribbons in the background (Screenshot 2 reference).
+ * Purely decorative with pointerEvents="none" and low opacity so it never disturbs content.
+ */
+export function WaveBackground({ topGlow = true }: { topGlow?: boolean }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          <RadialGradient id="topVioletGlow" cx="50%" cy="0%" rx="78%" ry="28%">
+            <Stop offset="0%" stopColor="#7C3AED" stopOpacity="0.58" />
+            <Stop offset="45%" stopColor="#4C1D95" stopOpacity="0.22" />
+            <Stop offset="100%" stopColor="#06050B" stopOpacity="0" />
+          </RadialGradient>
+          <LinearGradient id="waveRibbonA" x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop offset="0%" stopColor="#38BDF8" stopOpacity="0.24" />
+            <Stop offset="50%" stopColor="#A855F7" stopOpacity="0.28" />
+            <Stop offset="100%" stopColor="#EC4899" stopOpacity="0.22" />
+          </LinearGradient>
+          <LinearGradient id="waveRibbonB" x1="100%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor="#818CF8" stopOpacity="0.22" />
+            <Stop offset="50%" stopColor="#C084FC" stopOpacity="0.18" />
+            <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0.14" />
+          </LinearGradient>
+          <LinearGradient id="waveFill" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#38BDF8" stopOpacity="0.06" />
+            <Stop offset="55%" stopColor="#A855F7" stopOpacity="0.11" />
+            <Stop offset="100%" stopColor="#EC4899" stopOpacity="0.07" />
+          </LinearGradient>
+        </Defs>
+
+        {topGlow ? <Rect x="0" y="0" width="400" height="320" fill="url(#topVioletGlow)" /> : null}
+
+        {/* Flowing luminous silk wave ribbons across mid-lower background */}
+        <Path
+          d="M -30 430 C 70 310, 185 330, 275 410 C 335 462, 385 450, 430 390 L 430 475 C 360 520, 285 505, 200 455 C 120 408, 40 445, -30 515 Z"
+          fill="url(#waveFill)"
+        />
+        <Path
+          d="M -30 432 C 70 312, 185 332, 275 412 C 335 464, 385 452, 430 392"
+          stroke="url(#waveRibbonA)"
+          strokeWidth="2.2"
+          fill="none"
+        />
+        <Path
+          d="M -30 452 C 78 338, 190 362, 280 432 C 340 478, 390 468, 430 416"
+          stroke="url(#waveRibbonB)"
+          strokeWidth="1.4"
+          fill="none"
+        />
+        <Path
+          d="M -30 505 C 65 425, 165 420, 255 478 C 325 524, 380 515, 430 470"
+          stroke="url(#waveRibbonA)"
+          strokeWidth="1.6"
+          fill="none"
+        />
+
+        {/* Lower subtle accent curve */}
+        <Path
+          d="M -20 715 C 100 650, 230 765, 420 680"
+          stroke="url(#waveRibbonB)"
+          strokeWidth="1.4"
+          fill="none"
+        />
+        <Path
+          d="M -20 738 C 110 676, 240 788, 420 704"
+          stroke="url(#waveRibbonA)"
+          strokeWidth="1.1"
+          fill="none"
+        />
+      </Svg>
+    </View>
   );
 }
 
@@ -84,6 +160,7 @@ export function Screen({
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['bottom', 'left', 'right']}>
+      <WaveBackground />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {body}
       </KeyboardAvoidingView>
@@ -91,10 +168,10 @@ export function Screen({
   );
 }
 
-/** Crisp vector-icon 5-slot bottom navigation bar with centered QR Scan FAB */
+/** Sleek Dark Floating Bottom Dock (matched to Screenshot 4 with luminous violet active glow) */
 export function BottomNav({ active }: { active: 'home' | 'contacts' | 'swap' | 'history' | 'wallets' }) {
   const { t } = useT();
-  const go = (path: '/home' | '/contacts' | '/scan' | '/swap' | '/history') => {
+  const go = (path: '/home' | '/wallets' | '/scan' | '/swap' | '/history') => {
     Haptics.selectionAsync().catch(() => undefined);
     if (path === '/scan') router.push('/scan');
     else router.replace(path);
@@ -104,17 +181,10 @@ export function BottomNav({ active }: { active: 'home' | 'contacts' | 'swap' | '
     <SafeAreaView edges={['bottom']} style={s.navWrap}>
       <View style={s.nav}>
         <NavItem icon={active === 'home' ? 'home' : 'home-outline'} label={t('home')} active={active === 'home'} onPress={() => go('/home')} />
-        <NavItem icon={active === 'contacts' ? 'people' : 'people-outline'} label={t('pay')} active={active === 'contacts'} onPress={() => go('/contacts')} />
-        <View style={s.fabSlot}>
-          <Pressable
-            onPress={() => go('/scan')}
-            style={({ pressed }) => [s.fab, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <Ionicons name="qr-code-outline" size={26} color="#fff" />
-          </Pressable>
-        </View>
+        <NavItem icon={active === 'wallets' ? 'wallet' : 'wallet-outline'} label="Wallets" active={active === 'wallets'} onPress={() => go('/wallets')} />
+        <NavItem icon="qr-code-outline" label="Scan QR" active={false} highlight onPress={() => go('/scan')} />
         <NavItem icon={active === 'swap' ? 'swap-horizontal' : 'swap-horizontal-outline'} label={t('swap')} active={active === 'swap'} onPress={() => go('/swap')} />
-        <NavItem icon={active === 'history' ? 'receipt' : 'receipt-outline'} label={t('history')} active={active === 'history'} onPress={() => go('/history')} />
+        <NavItem icon={active === 'history' ? 'grid' : 'grid-outline'} label={t('history')} active={active === 'history'} onPress={() => go('/history')} />
       </View>
     </SafeAreaView>
   );
@@ -124,17 +194,39 @@ function NavItem({
   icon,
   label,
   active,
+  highlight,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   active: boolean;
+  highlight?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable onPress={onPress} style={s.navItem}>
-      <Ionicons name={icon} size={22} color={active ? C.primary : C.muted} />
-      <Text style={[s.navLabel, active && { color: C.primary, fontWeight: '800' }]}>{label}</Text>
+      {active ? (
+        <View style={s.navActiveGlow} />
+      ) : null}
+      <View
+        style={
+          highlight
+            ? {
+                width: 40,
+                height: 34,
+                borderRadius: 12,
+                backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                borderWidth: 1,
+                borderColor: 'rgba(167, 139, 250, 0.45)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }
+            : undefined
+        }
+      >
+        <Ionicons name={icon} size={highlight ? 20 : 22} color={active || highlight ? '#FFFFFF' : '#7E7899'} />
+      </View>
+      <Text style={[s.navLabel, (active || highlight) && { color: '#FFFFFF', fontWeight: '700' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -146,6 +238,7 @@ export function Sub({ children, style }: { children: React.ReactNode; style?: an
   return <Text style={[s.sub, style]}>{children}</Text>;
 }
 
+/** Signature Screenshot 3 Pink-to-Violet Gradient Pill Button */
 export function Button({
   title,
   onPress,
@@ -161,8 +254,9 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger';
   style?: ViewStyle;
 }) {
-  const bg = variant === 'primary' ? C.primary : variant === 'danger' ? C.danger : C.primaryLight;
-  const fg = variant === 'secondary' ? C.primary : '#fff';
+  const isPrimary = variant === 'primary';
+  const bg = variant === 'danger' ? C.danger : 'rgba(139, 92, 246, 0.16)';
+  const fg = variant === 'secondary' ? '#E9D5FF' : '#FFFFFF';
   return (
     <Pressable
       onPress={() => {
@@ -170,8 +264,31 @@ export function Button({
         onPress();
       }}
       disabled={disabled || loading}
-      style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [
+        s.btn,
+        !isPrimary && {
+          backgroundColor: bg,
+          borderWidth: 1,
+          borderColor: variant === 'danger' ? C.danger : 'rgba(167, 139, 250, 0.35)',
+        },
+        { opacity: disabled ? 0.45 : pressed ? 0.88 : 1, overflow: 'hidden' },
+        style,
+      ]}
     >
+      {isPrimary ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 300 54">
+            <Defs>
+              <LinearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <Stop offset="0%" stopColor="#E07AA8" />
+                <Stop offset="48%" stopColor="#A855F7" />
+                <Stop offset="100%" stopColor="#7C1BFF" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="300" height="54" fill="url(#ctaGrad)" />
+          </Svg>
+        </View>
+      ) : null}
       {loading ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, { color: fg }]}>{title}</Text>}
     </Pressable>
   );
@@ -181,7 +298,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label?: str
   return (
     <View style={{ marginBottom: 14 }}>
       {label ? <Text style={s.label}>{label}</Text> : null}
-      <TextInput placeholderTextColor="#94A3B8" {...props} style={[s.input, error ? { borderColor: C.danger } : null, props.style]} />
+      <TextInput placeholderTextColor="#6E678A" {...props} style={[s.input, error ? { borderColor: C.danger } : null, props.style]} />
       {error ? <Text style={s.error}>{error}</Text> : null}
     </View>
   );
@@ -196,22 +313,39 @@ export function ErrorText({ children }: { children?: string | null }) {
   return <Text style={[s.error, { marginBottom: 12, fontSize: 14 }]}>{children}</Text>;
 }
 
+export const LOCAL_ASSET_LOGOS: Record<string, any> = {
+  BTC: require('../../assets/coins/btc.png'),
+  BNB: require('../../assets/coins/bnb.png'),
+  SOL: require('../../assets/coins/sol.png'),
+  USDT: require('../../assets/coins/usdt.png'),
+};
+
 export const ASSET_LOGOS: Record<string, string> = {
-  BTC: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
-  BNB: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
-  SOL: 'https://assets.coingecko.com/coins/images/4128/large/solana.png',
-  USDT: 'https://assets.coingecko.com/coins/images/325/large/Tether.png',
+  BTC: 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png',
+  BNB: 'https://coin-images.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
+  SOL: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png',
+  USDT: 'https://coin-images.coingecko.com/coins/images/325/large/Tether.png',
 };
 
 export function AssetIcon({ asset, size = 40, logo }: { asset: string; size?: number; logo?: string }) {
   const [imgErr, setImgErr] = useState(false);
+  const localSrc = LOCAL_ASSET_LOGOS[asset.toUpperCase()];
+  if (localSrc) {
+    return (
+      <Image
+        source={localSrc}
+        style={{ width: size, height: size, borderRadius: size / 2 }}
+        resizeMode="contain"
+      />
+    );
+  }
   const uri = logo || ASSET_LOGOS[asset];
   if (uri && !imgErr) {
     return (
       <Image
         source={{ uri }}
         onError={() => setImgErr(true)}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#fff' }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#1E1B32' }}
         resizeMode="contain"
       />
     );
@@ -279,19 +413,18 @@ export function ProfileAvatar({
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: isFemale ? '#FCE7F3' : '#DBEAFE',
+        backgroundColor: isFemale ? '#3B184E' : '#1E1A3E',
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
         borderWidth: 1.5,
-        borderColor: isFemale ? '#F472B6' : C.cyanGlow,
+        borderColor: isFemale ? '#F472B6' : '#A78BFA',
       }}
     >
       <Animated.View style={{ transform: [{ translateY: floatAnim }] }}>
         <Svg width={size} height={size} viewBox="0 0 64 64">
           {isFemale ? (
             <>
-              {/* 2D Illustrated Female Character */}
               <Path d="M14 34 C14 14 50 14 50 34 L52 46 C44 48 20 48 12 46 Z" fill="#4C1D95" />
               <Circle cx="32" cy="30" r="13" fill="#FDE68A" />
               <Path d="M19 26 C22 16 42 16 45 26 C40 22 24 22 19 26 Z" fill="#4C1D95" />
@@ -302,14 +435,13 @@ export function ProfileAvatar({
             </>
           ) : (
             <>
-              {/* 2D Illustrated Male Character */}
               <Circle cx="32" cy="30" r="13" fill="#FDE68A" />
               <Path d="M19 26 C19 14 45 14 45 26 C41 21 23 21 19 26 Z" fill="#0F172A" />
               <Circle cx="27" cy="30" r="1.8" fill="#0F172A" />
               <Circle cx="37" cy="30" r="1.8" fill="#0F172A" />
               <Path d="M28 36 Q32 39 36 36" stroke="#0F172A" strokeWidth="2" fill="none" strokeLinecap="round" />
-              <Path d="M16 62 C16 48 48 48 48 62 Z" fill="#0284C7" />
-              <Rect x="29" y="49" width="6" height="12" rx="2" fill="#38BDF8" />
+              <Path d="M16 62 C16 48 48 48 48 62 Z" fill="#7C3AED" />
+              <Rect x="29" y="49" width="6" height="12" rx="2" fill="#A78BFA" />
             </>
           )}
         </Svg>
@@ -318,7 +450,7 @@ export function ProfileAvatar({
   );
 }
 
-/** Continuous right-to-left running marquee ticker in the user's selected local currency */
+/** Continuous right-to-left running marquee ticker in dark glass style */
 export function RunningTicker({
   items,
   onPressItem,
@@ -362,18 +494,18 @@ export function RunningTicker({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#fff',
+              backgroundColor: 'rgba(22, 18, 40, 0.92)',
               paddingHorizontal: 12,
               paddingVertical: 8,
-              borderRadius: 12,
+              borderRadius: 999,
               borderWidth: 1,
-              borderColor: C.border,
+              borderColor: 'rgba(139, 92, 246, 0.25)',
               marginRight: 10,
             }}
           >
-            <AssetIcon asset={item.asset} size={24} logo={item.logo} />
-            <Text style={{ fontWeight: '800', fontSize: 13, color: C.text, marginLeft: 7 }}>{item.asset}</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: C.muted, marginLeft: 6 }}>
+            <AssetIcon asset={item.asset} size={22} logo={item.logo} />
+            <Text style={{ fontWeight: '800', fontSize: 12, color: '#FFFFFF', marginLeft: 7 }}>{item.asset}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#C4B5FD', marginLeft: 6 }}>
               {sym}
               {price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}
             </Text>
@@ -398,8 +530,14 @@ export function RunningTicker({
 
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[s.chip, active && { backgroundColor: C.primary, borderColor: C.primary }]}>
-      <Text style={{ color: active ? '#fff' : C.text, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      style={[
+        s.chip,
+        active && { backgroundColor: C.primary, borderColor: '#A78BFA' },
+      ]}
+    >
+      <Text style={{ color: active ? '#FFFFFF' : '#CBD5E1', fontWeight: '700', fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -416,7 +554,7 @@ export function PinPad({ value, onChange, onBiometric }: { value: string; onChan
     <View>
       <View style={s.dots}>
         {Array.from({ length: 6 }).map((_, i) => (
-          <View key={i} style={[s.dot, i < value.length && { backgroundColor: C.primary, borderColor: C.primary }]} />
+          <View key={i} style={[s.dot, i < value.length && { backgroundColor: C.primary, borderColor: '#C4B5FD' }]} />
         ))}
       </View>
       <View style={s.pad}>
@@ -440,7 +578,7 @@ export function StatusBadge({ status }: { status: string }) {
   };
   const { color, label } = map[status] ?? { color: C.warning, label: status };
   return (
-    <View style={{ backgroundColor: color + '18', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' }}>
+    <View style={{ backgroundColor: color + '22', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' }}>
       <Text style={{ color, fontWeight: '700', fontSize: 11 }}>{label}</Text>
     </View>
   );
@@ -454,37 +592,57 @@ const s = StyleSheet.create({
   screen: { padding: 18, paddingBottom: 40 },
   title: { fontSize: 23, fontWeight: '800', color: C.text, marginBottom: 6 },
   sub: { fontSize: 14, color: C.muted, marginBottom: 18, lineHeight: 20 },
-  btn: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  btn: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
   btnText: { fontSize: 16, fontWeight: '700' },
-  label: { fontSize: 13, fontWeight: '600', color: C.muted, marginBottom: 6 },
-  input: { height: 52, borderWidth: 1, borderColor: C.border, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, backgroundColor: '#fff', color: C.text },
-  error: { color: C.danger, fontSize: 13, marginTop: 4 },
-  card: { backgroundColor: C.card, borderRadius: 18, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: C.border },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: '#fff', marginRight: 8, marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '600', color: '#B4AECB', marginBottom: 6 },
+  input: {
+    height: 52,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.28)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    backgroundColor: 'rgba(19, 15, 36, 0.9)',
+    color: '#FFFFFF',
+  },
+  error: { color: '#F87171', fontSize: 13, marginTop: 4 },
+  card: {
+    backgroundColor: 'rgba(17, 14, 31, 0.90)',
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.22)',
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.28)',
+    backgroundColor: 'rgba(20, 16, 38, 0.9)',
+    marginRight: 8,
+    marginBottom: 8,
+  },
   dots: { flexDirection: 'row', justifyContent: 'center', marginVertical: 20 },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: C.border, marginHorizontal: 8 },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: 'rgba(167, 139, 250, 0.4)', marginHorizontal: 8 },
   pad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   key: { width: '31%', height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 14, marginBottom: 8 },
-  keyText: { fontSize: 26, fontWeight: '600', color: C.text },
-  navWrap: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', height: 64, paddingHorizontal: 6 },
-  navItem: { alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%' },
-  navLabel: { fontSize: 11, color: C.muted, marginTop: 3, fontWeight: '600' },
-  fabSlot: { alignItems: 'center', justifyContent: 'center', width: 68 },
-  fab: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: C.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -24,
-    elevation: 8,
-    shadowColor: C.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    borderWidth: 3,
-    borderColor: C.cyanGlow,
+  keyText: { fontSize: 26, fontWeight: '600', color: '#FFFFFF' },
+  navWrap: {
+    backgroundColor: '#0A0814',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(139, 92, 246, 0.2)',
   },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', height: 66, paddingHorizontal: 8 },
+  navItem: { alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', position: 'relative' },
+  navActiveGlow: {
+    position: 'absolute',
+    top: 4,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(139, 92, 246, 0.24)',
+  },
+  navLabel: { fontSize: 10, color: '#7E7899', marginTop: 4, fontWeight: '600' },
 });

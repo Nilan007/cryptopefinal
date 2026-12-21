@@ -5,7 +5,7 @@ import { config } from '../config';
 import { one, q, tx } from '../lib/db';
 import { redis } from '../lib/redis';
 import { badRequest, forbidden, tooMany, unauthorized } from '../lib/errors';
-import { sendOtpSms } from '../lib/sms';
+import { checkTwilioVerifyOtp, isTwilioVerifyEnabled, sendOtpSms, sendTwilioVerifyOtp } from '../lib/sms';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -31,6 +31,12 @@ export async function requestOtp(phoneRaw: string, ip: string) {
   if (ic === 1) await redis.expire(iKey, 3600);
   if (pc > 3 || ic > 20) throw tooMany('Too many OTP requests. Try again later.');
 
+  if (isTwilioVerifyEnabled()) {
+    await redis.del(`otp:tries:${phone}`);
+    await sendTwilioVerifyOtp(phone);
+    return { phone, expiresIn: 300 };
+  }
+
   const code = config.DEV_FIXED_OTP ?? String(randomInt(100000, 1000000));
   await redis.set(`otp:${phone}`, sha256(`${phone}:${code}`), 'EX', 300);
   await redis.del(`otp:tries:${phone}`);
@@ -46,6 +52,12 @@ async function checkOtp(phone: string, code: string) {
   if (tries > 5) {
     await redis.del(`otp:${phone}`);
     throw tooMany('Too many wrong OTP attempts. Request a new code.');
+  }
+  if (isTwilioVerifyEnabled()) {
+    const ok = await checkTwilioVerifyOtp(phone, code);
+    if (!ok) throw badRequest('OTP_INVALID', 'Incorrect or expired OTP');
+    await redis.del(triesKey);
+    return;
   }
   const stored = await redis.get(`otp:${phone}`);
   if (!stored) throw badRequest('OTP_EXPIRED', 'OTP expired. Request a new code.');

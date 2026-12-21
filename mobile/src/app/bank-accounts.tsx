@@ -121,7 +121,7 @@ export default function BankAccounts() {
 
       <Screen>
         {notice ? (
-          <Card style={{ backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }}>
+          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
             <Text style={{ color: C.success, fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}

@@ -7,7 +7,7 @@ import { badRequest, notFound } from '../lib/errors';
 import { getInrPrices } from '../lib/prices';
 import { normalizePhone } from './auth';
 import { fullPayId, parsePayId } from './users';
-import { getLinkedWalletMap } from './wallet';
+import { getLinkedWalletMap, WalletSlot } from './wallet';
 
 export type Recipient =
   | {
@@ -106,6 +106,7 @@ export interface PayInput {
   chain?: string;
   amount: string;
   note?: string;
+  walletSlot?: WalletSlot;
 }
 
 interface Plan {
@@ -196,18 +197,20 @@ export async function preparePayment(
   input: PayInput,
 ): Promise<{
   quote: Awaited<ReturnType<typeof quote>>;
-  senderWallet: { address: string; walletProvider: string } | null;
+  senderWallet: { address: string; walletProvider: string; walletSlot: WalletSlot; label: string | null } | null;
   walletRequest: UnsignedWalletRequest;
 }> {
   const p = await plan(userId, input);
   const qView = await quote(userId, input);
-  const senderWallets = await getLinkedWalletMap(userId);
+  const senderWallets = await getLinkedWalletMap(userId, input.walletSlot);
   const sender = senderWallets[p.chain];
 
   if (!sender && p.chain !== 'BTC') {
     throw badRequest(
       'WALLET_NOT_LINKED',
-      `Link your ${p.chain} wallet first (Trust Wallet, MetaMask, or Phantom) to pay with ${p.asset}.`,
+      input.walletSlot
+        ? `Wallet ${input.walletSlot} does not have a ${p.chain} address linked yet. Link ${p.chain} to Wallet ${input.walletSlot} or choose another wallet.`
+        : `Link your ${p.chain} wallet first (Trust Wallet, MetaMask, or Phantom) to pay with ${p.asset}.`,
     );
   }
 
@@ -222,7 +225,9 @@ export async function preparePayment(
 
   return {
     quote: qView,
-    senderWallet: sender ? { address: sender.address, walletProvider: sender.walletProvider } : null,
+    senderWallet: sender
+      ? { address: sender.address, walletProvider: sender.walletProvider, walletSlot: sender.walletSlot, label: sender.label }
+      : null,
     walletRequest,
   };
 }
@@ -241,6 +246,7 @@ export async function recordDirectPayment(
     txHash?: string;
     fromAddress?: string;
     toAddress?: string;
+    walletSlot?: WalletSlot;
     idempotencyKey?: string;
   },
 ) {
@@ -273,7 +279,7 @@ export async function recordDirectPayment(
     // Allow recording even if `to` was already a raw address
   }
 
-  const senderWallets = await getLinkedWalletMap(userId);
+  const senderWallets = await getLinkedWalletMap(userId, input.walletSlot);
   const fromAddress = input.fromAddress?.trim() || senderWallets[chain]?.address || null;
   const status = input.txHash ? 'BROADCAST' : 'PENDING';
   const note = input.note?.trim().slice(0, 100) || null;

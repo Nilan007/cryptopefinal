@@ -93,7 +93,7 @@ export default function ChatThread() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.border }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <View style={s.header}>
           <Pressable onPress={() => router.back()} hitSlop={12} style={{ marginRight: 10 }}>
             <Ionicons name="arrow-back" size={24} color={C.text} />
@@ -110,7 +110,7 @@ export default function ChatThread() {
             </Text>
           </View>
           {peer!.networks.length > 0 ? (
-            <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
+            <View style={{ backgroundColor: 'rgba(34, 197, 94, 0.16)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
               <Text style={{ fontSize: 10, fontWeight: '800', color: C.success }}>{peer!.networks.join(' · ')}</Text>
             </View>
           ) : null}
@@ -247,9 +247,9 @@ const s = StyleSheet.create({
   bubbleRow: { flexDirection: 'row', marginBottom: 12 },
   bubble: { width: '78%', borderRadius: 20, padding: 16 },
   bubbleOut: { backgroundColor: C.navy, borderBottomRightRadius: 6 },
-  bubbleIn: { backgroundColor: '#fff', borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.border },
+  bubbleIn: { backgroundColor: C.card, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: C.border },
   arrowBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  composerWrap: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10 },
+  composerWrap: { backgroundColor: C.navy, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10 },
   assetPill: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, borderWidth: 1, borderColor: C.border, backgroundColor: C.bg },
   composerRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 10, gap: 10 },
   composerInput: {

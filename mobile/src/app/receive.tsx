@@ -3,6 +3,7 @@ import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, CpLogo, Screen } from '../components/ui';
 import { api, ReceiveInfo } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -33,9 +34,9 @@ export default function Receive() {
   return (
     <Screen>
       {info && !info.hasLinkedWallet ? (
-        <Card style={{ backgroundColor: '#F3ECFF', borderColor: '#D8B4FE' }}>
-          <Text style={{ fontWeight: '800', color: C.primary }}>Link a wallet to receive crypto</Text>
-          <Text style={{ color: C.text, fontSize: 13, marginTop: 4, marginBottom: 12 }}>
+        <Card style={{ backgroundColor: 'rgba(139, 92, 246, 0.16)', borderColor: 'rgba(167, 139, 250, 0.42)' }}>
+          <Text style={{ fontWeight: '800', color: '#E9D5FF', fontSize: 15 }}>Link a wallet to receive crypto</Text>
+          <Text style={{ color: '#C4B5FD', fontSize: 13, marginTop: 4, marginBottom: 12, lineHeight: 19 }}>
             Connect Trust Wallet, MetaMask, or Phantom so payments to {profile?.payId} go directly into your wallet.
           </Text>
           <Button title="Link Wallet" onPress={() => router.push('/wallets')} />
@@ -81,31 +82,33 @@ export default function Receive() {
           <Text style={{ marginLeft: 6, color: C.primary, fontWeight: '800' }}>{copied ? '✓' : '📋'}</Text>
         </Pressable>
 
-        {/* Side-by-side Copy & Share buttons (PhonePe style) */}
+        {/* Side-by-side Copy & Share buttons */}
         <View style={s.btnRow}>
           <Pressable
             onPress={() => copy(addr ? addr.address : profile?.payId ?? '')}
-            style={s.outlineBtn}
+            style={({ pressed }) => [s.outlineBtn, pressed && { opacity: 0.8 }]}
           >
-            <Text style={s.outlineBtnText}>{copied ? '✓ Copied' : '📋 Copy'}</Text>
+            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={17} color="#E9D5FF" />
+            <Text style={s.outlineBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
           </Pressable>
           <Pressable
             onPress={() =>
               Share.share({
                 message: addr
                   ? `My ${addr.label} address: ${addr.address}`
-                  : `Pay me on CryptoPay: ${profile?.payId}\n${payQr}`,
+                  : `Pay me on CryptoPe: ${profile?.payId}\n${payQr}`,
               })
             }
-            style={s.outlineBtn}
+            style={({ pressed }) => [s.outlineBtn, s.shareBtn, pressed && { opacity: 0.85 }]}
           >
-            <Text style={s.outlineBtnText}>↗ Share</Text>
+            <Ionicons name="share-social-outline" size={17} color="#FFFFFF" />
+            <Text style={[s.outlineBtnText, { color: '#FFFFFF' }]}>Share</Text>
           </Pressable>
         </View>
       </Card>
 
       {addr ? (
-        <Card style={{ backgroundColor: '#FEF2F2', borderColor: '#FECACA' }}>
+        <Card style={{ backgroundColor: 'rgba(239, 68, 68, 0.14)', borderColor: 'rgba(239, 68, 68, 0.38)' }}>
           <Text style={{ color: C.danger, fontWeight: '700' }}>Send only {addr.asset} on {addr.label}</Text>
           <Text style={{ color: C.text, marginTop: 4, fontSize: 12 }}>
             Funds arrive directly in your own {addr.walletProvider} wallet on-chain.
@@ -119,11 +122,12 @@ export default function Receive() {
 const s = StyleSheet.create({
   watermark: {
     textAlign: 'center',
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '900',
-    color: '#E5E0F0',
-    letterSpacing: 3,
-    marginBottom: -10,
+    color: 'rgba(196, 181, 253, 0.55)',
+    letterSpacing: 4,
+    marginBottom: 8,
+    marginTop: 4,
   },
   qrCard: {
     alignItems: 'center',
@@ -144,13 +148,19 @@ const s = StyleSheet.create({
   btnRow: { flexDirection: 'row', gap: 12, marginTop: 20, width: '100%' },
   outlineBtn: {
     flex: 1,
-    height: 44,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    gap: 7,
+    backgroundColor: 'rgba(139, 92, 246, 0.2)',
   },
-  outlineBtnText: { fontWeight: '700', color: C.text, fontSize: 14 },
+  shareBtn: {
+    backgroundColor: C.primary,
+    borderColor: '#A78BFA',
+  },
+  outlineBtnText: { fontWeight: '800', color: '#FFFFFF', fontSize: 14 },
 });

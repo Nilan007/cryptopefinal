@@ -1,5 +1,5 @@
 import 'react-native-get-random-values';
-import { Linking } from 'react-native';
+import { ImageSourcePropType, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SignClient from '@walletconnect/sign-client';
 import type { SessionTypes } from '@walletconnect/types';
@@ -28,21 +28,21 @@ export interface WalletAppInfo {
   name: string;
   badge: string;
   color: string;
-  logo: string;
+  logo: ImageSourcePropType;
   subtitle: string;
   chains: Network[];
   scheme: string;
   wcDeepLink: (uri: string) => string;
 }
 
-/** 15+ popular market wallets with official logos + universal WalletConnect v2 (300+ wallets) */
+/** 15+ popular market wallets with bundled official PNG logos + universal WalletConnect v2 (300+ wallets) */
 export const WALLET_APPS: WalletAppInfo[] = [
   {
     id: 'trust',
     name: 'Trust Wallet',
     badge: 'TW',
     color: '#0500FF',
-    logo: 'https://assets.coingecko.com/coins/images/11085/large/Trust.png',
+    logo: require('../../assets/wallets/trust.png'),
     subtitle: 'BSC · TRON · Solana · Bitcoin',
     chains: ['BSC', 'TRON', 'SOL', 'BTC'],
     scheme: 'trust://',
@@ -53,7 +53,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'MetaMask',
     badge: 'MM',
     color: '#F6851B',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/MetaMask_Fox.svg/240px-MetaMask_Fox.svg.png',
+    logo: require('../../assets/wallets/metamask.png'),
     subtitle: 'BNB Smart Chain · EVM Tokens',
     chains: ['BSC'],
     scheme: 'metamask://',
@@ -64,7 +64,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Phantom',
     badge: 'PH',
     color: '#7C3AED',
-    logo: 'https://mintlify.s3-us-west-1.amazonaws.com/phantom-e50e2e68/images/logo-icon.png',
+    logo: require('../../assets/wallets/phantom.png'),
     subtitle: 'Solana · EVM · Bitcoin',
     chains: ['SOL', 'BSC', 'BTC'],
     scheme: 'phantom://',
@@ -75,7 +75,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Coinbase Wallet',
     badge: 'CB',
     color: '#0052FF',
-    logo: 'https://assets.coingecko.com/markets/images/23/large/Coinbase_Coin_Primary.png',
+    logo: require('../../assets/wallets/coinbase.png'),
     subtitle: 'BSC · Solana · Bitcoin',
     chains: ['BSC', 'SOL', 'BTC'],
     scheme: 'cbwallet://',
@@ -86,7 +86,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'OKX Wallet',
     badge: 'OKX',
     color: '#111827',
-    logo: 'https://assets.coingecko.com/coins/images/4463/large/WeChat_Image_20220118095654.png',
+    logo: require('../../assets/wallets/okx.png'),
     subtitle: 'BSC · TRON · Solana · Bitcoin',
     chains: ['BSC', 'TRON', 'SOL', 'BTC'],
     scheme: 'okx://',
@@ -97,7 +97,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Bitget Wallet',
     badge: 'BG',
     color: '#00D4E5',
-    logo: 'https://assets.coingecko.com/coins/images/11610/large/icon_colour.png',
+    logo: require('../../assets/wallets/bitget.png'),
     subtitle: 'BSC · TRON · Solana · Bitcoin',
     chains: ['BSC', 'TRON', 'SOL', 'BTC'],
     scheme: 'bitkeep://',
@@ -108,7 +108,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Binance Web3 Wallet',
     badge: 'BN',
     color: '#F0B90B',
-    logo: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
+    logo: require('../../assets/wallets/binance.png'),
     subtitle: 'BSC · TRON · Solana · Bitcoin',
     chains: ['BSC', 'TRON', 'SOL', 'BTC'],
     scheme: 'bnc://',
@@ -119,7 +119,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'SafePal',
     badge: 'SP',
     color: '#4F46E5',
-    logo: 'https://assets.coingecko.com/coins/images/13905/large/sfp.png',
+    logo: require('../../assets/wallets/safepal.png'),
     subtitle: 'BSC · TRON · Solana · Bitcoin',
     chains: ['BSC', 'TRON', 'SOL', 'BTC'],
     scheme: 'safepalwallet://',
@@ -130,7 +130,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'TronLink',
     badge: 'TL',
     color: '#EB0029',
-    logo: 'https://assets.coingecko.com/coins/images/1094/large/tron-logo.png',
+    logo: require('../../assets/wallets/tronlink.png'),
     subtitle: 'TRON · USDT TRC-20',
     chains: ['TRON'],
     scheme: 'tronlinkoutside://',
@@ -141,7 +141,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Rainbow',
     badge: 'RB',
     color: '#001E59',
-    logo: 'https://avatars.githubusercontent.com/u/48327834?s=200&v=4',
+    logo: require('../../assets/wallets/rainbow.png'),
     subtitle: 'BNB Smart Chain · EVM',
     chains: ['BSC'],
     scheme: 'rainbow://',
@@ -152,7 +152,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Ledger Live',
     badge: 'LL',
     color: '#1F2937',
-    logo: 'https://avatars.githubusercontent.com/u/9784193?s=200&v=4',
+    logo: require('../../assets/wallets/ledger.png'),
     subtitle: 'Hardware Security · Multi-Chain',
     chains: ['BSC', 'SOL', 'BTC', 'TRON'],
     scheme: 'ledgerlive://',
@@ -163,7 +163,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Solflare',
     badge: 'SF',
     color: '#FC7227',
-    logo: 'https://avatars.githubusercontent.com/u/89903469?s=200&v=4',
+    logo: require('../../assets/wallets/solflare.png'),
     subtitle: 'Solana · SOL & SPL Tokens',
     chains: ['SOL'],
     scheme: 'solflare://',
@@ -174,7 +174,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Exodus',
     badge: 'EX',
     color: '#6366F1',
-    logo: 'https://avatars.githubusercontent.com/u/17033638?s=200&v=4',
+    logo: require('../../assets/wallets/exodus.png'),
     subtitle: 'BSC · Solana · Bitcoin',
     chains: ['BSC', 'SOL', 'BTC'],
     scheme: 'exodus://',
@@ -185,7 +185,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: '1inch Wallet',
     badge: '1i',
     color: '#0F172A',
-    logo: 'https://assets.coingecko.com/coins/images/13469/large/1inch-token.png',
+    logo: require('../../assets/wallets/oneinch.png'),
     subtitle: 'BNB Smart Chain · DeFi',
     chains: ['BSC'],
     scheme: 'oneinch://',
@@ -196,7 +196,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'Uniswap Wallet',
     badge: 'UN',
     color: '#FF007A',
-    logo: 'https://assets.coingecko.com/coins/images/12504/large/uniswap-logo.png',
+    logo: require('../../assets/wallets/uniswap.png'),
     subtitle: 'BNB Smart Chain · EVM',
     chains: ['BSC'],
     scheme: 'uniswap://',
@@ -207,7 +207,7 @@ export const WALLET_APPS: WalletAppInfo[] = [
     name: 'All 300+ WalletConnect Wallets',
     badge: 'WC',
     color: '#3B99FC',
-    logo: 'https://avatars.githubusercontent.com/u/37784886?s=200&v=4',
+    logo: require('../../assets/wallets/walletconnect.png'),
     subtitle: 'Open system WalletConnect chooser',
     chains: ['BSC', 'TRON', 'SOL'],
     scheme: 'wc:',

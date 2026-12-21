@@ -1,14 +1,23 @@
 import { Pool, PoolClient, QueryResultRow, types } from 'pg';
 import { config } from '../config';
+import { logger } from './logger';
 
 // Return NUMERIC as string (never JS float) and BIGINT as string
 types.setTypeParser(1700, (v) => v);
 types.setTypeParser(20, (v) => v);
 
+const needsSsl = /supabase\.(co|com)|sslmode=require/i.test(config.DATABASE_URL);
+const cleanUrl = config.DATABASE_URL.replace(/([?&])sslmode=[^&]*(&?)/i, (_, p1, p2) => (p1 === '?' && p2 ? '?' : p2 ? p1 : ''));
+
 export const pool = new Pool({
-  connectionString: config.DATABASE_URL,
+  connectionString: cleanUrl,
   max: 20,
   idleTimeoutMillis: 30_000,
+  ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+});
+
+pool.on('error', (err) => {
+  logger.warn({ err }, 'pg pool idle client error (auto-recovering)');
 });
 
 export type Db = Pool | PoolClient;

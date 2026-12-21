@@ -16,10 +16,10 @@ export interface TickerItem {
 }
 
 const FALLBACK_LOGOS: Record<Asset, string> = {
-  BTC: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png',
-  BNB: 'https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
-  SOL: 'https://assets.coingecko.com/coins/images/4128/large/solana.png',
-  USDT: 'https://assets.coingecko.com/coins/images/325/large/Tether.png',
+  BTC: 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png',
+  BNB: 'https://coin-images.coingecko.com/coins/images/825/large/bnb-icon2_2x.png',
+  SOL: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png',
+  USDT: 'https://coin-images.coingecko.com/coins/images/325/large/Tether.png',
 };
 
 const FALLBACK_TICKER: TickerItem[] = [

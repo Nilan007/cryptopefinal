@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../lib/auth';
 import { I18nProvider } from '../lib/i18n';
 import { C } from '../components/ui';
+import { UpdateModal } from '../components/UpdateModal';
 
 export default function RootLayout() {
   return (
@@ -11,6 +12,7 @@ export default function RootLayout() {
       <I18nProvider>
         <AuthProvider>
           <StatusBar style="light" />
+          <UpdateModal />
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: C.navy },

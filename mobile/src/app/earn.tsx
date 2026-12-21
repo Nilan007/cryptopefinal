@@ -149,7 +149,7 @@ export default function Earn() {
 const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 14 },
   backBtn: { width: 36, height: 36, borderRadius: 11, backgroundColor: C.navyCard, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: C.border, marginBottom: 10 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: C.border, marginBottom: 10 },
   rankBadge: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center' },
   investBtn: { backgroundColor: C.navy, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10 },
 });

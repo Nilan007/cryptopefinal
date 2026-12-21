@@ -32,6 +32,7 @@ const schema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
+  TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
 
   // Security policy
   NEW_DEVICE_COOLDOWN_HOURS: z.coerce.number().default(24),
@@ -100,6 +101,13 @@ const schema = z.object({
   TREASURY_TRON_ADDRESS: z.string().default('TUo8zjEBd58XzucYgRFeaSPaDG4oxBti1A'),
   TREASURY_BTC_ADDRESS: z.string().default('1KvWp3sHYh3PNEd9vvhCrAL2A2rPZ73x5j'),
   TREASURY_SOL_ADDRESS: z.string().default(''),
+
+  // ---- GitHub In-App Auto-Update Config ----
+  GITHUB_REPO: z.string().default('Nilan007/cryptopefinal'),
+  APP_LATEST_VERSION: z.string().default('1.0.0'),
+  APP_MIN_VERSION: z.string().default('1.0.0'),
+  APP_APK_URL: z.string().default(''),
+  APP_RELEASE_NOTES: z.string().default('Latest improvements, security upgrades, and bug fixes.'),
 });
 
 const parsed = schema.safeParse(process.env);
