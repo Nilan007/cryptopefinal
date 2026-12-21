@@ -1,22 +1,66 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { BottomNav, C } from '../components/ui';
-import { api, DirectoryUser } from '../lib/api';
+import { BottomNav, Button, C, shortAddr } from '../components/ui';
+import { api, DirectoryUser, Tx } from '../lib/api';
 import { countryFlag } from '../lib/countries';
+import {
+  contactKeyForAddress,
+  contactKeyForUser,
+  ContactPrefMap,
+  getContactPrefs,
+  setContactPref,
+} from '../lib/contactPrefs';
 
 const AVATAR_COLORS = ['#0284C7', '#4F46E5', '#059669', '#D97706', '#0891B2', '#7C3AED'];
 
+interface ContactEntry {
+  key: string;
+  kind: 'user' | 'address';
+  userId?: string;
+  address?: string;
+  defaultName: string;
+  subtitle: string;
+  meta: string;
+  countryCode?: string | null;
+  networks: string[];
+  lastTxAt?: string;
+  lastAmountText?: string;
+}
+
 export default function Contacts() {
   const [users, setUsers] = useState<DirectoryUser[]>([]);
+  const [txs, setTxs] = useState<Tx[]>([]);
+  const [prefs, setPrefs] = useState<ContactPrefMap>({});
   const [search, setSearch] = useState('');
+  const [showHidden, setShowHidden] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Rename modal state
+  const [renameTarget, setRenameTarget] = useState<ContactEntry | null>(null);
+  const [renameText, setRenameText] = useState('');
+
   const load = useCallback(async (q = '') => {
-    const r = await api.get<{ users: DirectoryUser[] }>(`/v1/users${q ? `?q=${encodeURIComponent(q)}` : ''}`);
-    setUsers(r.users);
+    const [uRes, txRes, prefMap] = await Promise.all([
+      api.get<{ users: DirectoryUser[] }>(`/v1/users${q ? `?q=${encodeURIComponent(q)}` : ''}`).catch(() => ({ users: [] })),
+      api.get<{ items: Tx[] }>('/v1/transactions?limit=100').catch(() => ({ items: [] })),
+      getContactPrefs(),
+    ]);
+    setUsers(uRes.users);
+    setTxs(txRes.items);
+    setPrefs(prefMap);
   }, []);
 
   useFocusEffect(
@@ -30,6 +74,131 @@ export default function Contacts() {
     return () => clearTimeout(t);
   }, [search, load]);
 
+  const allContacts = useMemo<ContactEntry[]>(() => {
+    const map = new Map<string, ContactEntry>();
+
+    // 1. Add all CryptoPe users from directory
+    const userByPayId = new Map<string, string>();
+    for (const u of users) {
+      const key = contactKeyForUser(u.id);
+      if (u.payId) userByPayId.set(u.payId.toLowerCase(), key);
+      map.set(key, {
+        key,
+        kind: 'user',
+        userId: u.id,
+        defaultName: u.name,
+        subtitle: u.payId ?? u.phoneMasked,
+        meta: u.phoneMasked,
+        countryCode: (u as any).countryCode,
+        networks: Array.isArray(u.networks) ? u.networks : [],
+      });
+    }
+
+    // 2. Auto-add every paid/received recipient (both CryptoPe users AND direct external wallet addresses!)
+    for (const tx of txs) {
+      const peer = tx.direction === 'OUT' ? tx.to : tx.from;
+      const amtText = `${tx.direction === 'IN' ? '+' : '-'}${tx.amount} ${tx.asset}`;
+      const matchedUserKey = peer?.payId ? userByPayId.get(peer.payId.toLowerCase()) : undefined;
+
+      if (matchedUserKey && map.has(matchedUserKey)) {
+        const existing = map.get(matchedUserKey)!;
+        if (!existing.lastTxAt || tx.createdAt > existing.lastTxAt) {
+          existing.lastTxAt = tx.createdAt;
+          existing.lastAmountText = amtText;
+        }
+        continue;
+      }
+
+      const rawAddr = peer?.address?.trim();
+      if (rawAddr && rawAddr.length >= 16) {
+        const key = contactKeyForAddress(rawAddr);
+        const existing = map.get(key);
+        if (existing) {
+          if (!existing.lastTxAt || tx.createdAt > existing.lastTxAt) {
+            existing.lastTxAt = tx.createdAt;
+            existing.lastAmountText = amtText;
+          }
+          if (tx.network && !existing.networks.includes(tx.network)) {
+            existing.networks.push(tx.network);
+          }
+        } else {
+          map.set(key, {
+            key,
+            kind: 'address',
+            address: rawAddr,
+            defaultName: peer?.name || shortAddr(rawAddr),
+            subtitle: peer?.payId || shortAddr(rawAddr),
+            meta: `Wallet Contact · ${tx.network ?? 'Mainnet'}`,
+            countryCode: peer?.countryCode,
+            networks: tx.network ? [tx.network] : ['BSC'],
+            lastTxAt: tx.createdAt,
+            lastAmountText: amtText,
+          });
+        }
+      }
+    }
+
+    const q = search.trim().toLowerCase();
+    const list = Array.from(map.values()).filter((c) => {
+      const pref = prefs[c.key];
+      if (!showHidden && pref?.hidden) return false;
+      if (showHidden && !pref?.hidden) return false;
+      if (!q) return true;
+      const nick = pref?.nickname?.toLowerCase() ?? '';
+      return (
+        nick.includes(q) ||
+        c.defaultName.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q) ||
+        (c.address?.toLowerCase().includes(q) ?? false)
+      );
+    });
+
+    // Sort: most recently paid contacts first, then alphabetical
+    list.sort((a, b) => {
+      if (a.lastTxAt && b.lastTxAt) return b.lastTxAt.localeCompare(a.lastTxAt);
+      if (a.lastTxAt) return -1;
+      if (b.lastTxAt) return 1;
+      return a.defaultName.localeCompare(b.defaultName);
+    });
+    return list;
+  }, [users, txs, prefs, search, showHidden]);
+
+  const hiddenCount = useMemo(
+    () => Object.values(prefs).filter((p) => p.hidden).length,
+    [prefs],
+  );
+
+  const openMenu = (entry: ContactEntry) => {
+    const pref = prefs[entry.key];
+    const displayName = pref?.nickname?.trim() || entry.defaultName;
+    Alert.alert(displayName, entry.address || entry.subtitle, [
+      {
+        text: 'Rename Contact',
+        onPress: () => {
+          setRenameTarget(entry);
+          setRenameText(pref?.nickname ?? (entry.kind === 'address' ? '' : entry.defaultName));
+        },
+      },
+      {
+        text: pref?.hidden ? 'Unhide Contact' : 'Hide from List',
+        style: pref?.hidden ? 'default' : 'destructive',
+        onPress: async () => {
+          const next = await setContactPref(entry.key, { hidden: !pref?.hidden });
+          setPrefs(next);
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const saveRename = async () => {
+    if (!renameTarget) return;
+    const next = await setContactPref(renameTarget.key, { nickname: renameText.trim() || undefined });
+    setPrefs(next);
+    setRenameTarget(null);
+    setRenameText('');
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
@@ -38,7 +207,7 @@ export default function Contacts() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.title} numberOfLines={1}>Send Money</Text>
               <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={2}>
-                Pick a CryptoPe user or search by Pay ID / phone
+                Paid addresses auto-save here · Tap to chat & view details
               </Text>
             </View>
             <Pressable onPress={() => router.push('/pay')} style={[s.newPayBtn, { flexShrink: 0 }]}>
@@ -53,7 +222,7 @@ export default function Contacts() {
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search name, Pay ID, or phone number..."
+              placeholder="Search name, nickname, Pay ID, or wallet..."
               placeholderTextColor="#94A3B8"
               style={{ flex: 1, height: 44, fontSize: 14, color: C.text }}
             />
@@ -67,8 +236,8 @@ export default function Contacts() {
       </SafeAreaView>
 
       <FlatList
-        data={users}
-        keyExtractor={(u) => u.id}
+        data={allContacts}
+        keyExtractor={(c) => c.key}
         contentContainerStyle={{ padding: 16, paddingBottom: 30 }}
         refreshControl={
           <RefreshControl
@@ -81,48 +250,105 @@ export default function Contacts() {
           />
         }
         ListHeaderComponent={
-          <Text style={{ fontSize: 11, fontWeight: '800', color: C.muted, letterSpacing: 0.8, marginBottom: 10 }}>
-            AVAILABLE CRYPTOPE USERS ({users.length})
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: C.muted, letterSpacing: 0.8 }}>
+              {showHidden ? `HIDDEN CONTACTS (${allContacts.length})` : `CONTACTS & PAID WALLETS (${allContacts.length})`}
+            </Text>
+            {hiddenCount > 0 ? (
+              <Pressable onPress={() => setShowHidden((v) => !v)} style={s.hiddenChip}>
+                <Ionicons name={showHidden ? 'eye-outline' : 'eye-off-outline'} size={13} color="#C4B5FD" />
+                <Text style={{ color: '#C4B5FD', fontSize: 11, fontWeight: '700', marginLeft: 4 }}>
+                  {showHidden ? 'Show Active' : `Hidden (${hiddenCount})`}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         }
         ListEmptyComponent={
           <View style={{ alignItems: 'center', marginTop: 48 }}>
             <Ionicons name="people-outline" size={44} color={C.muted} />
-            <Text style={{ color: C.muted, marginTop: 10 }}>No matching users found</Text>
+            <Text style={{ color: C.muted, marginTop: 10 }}>
+              {showHidden ? 'No hidden contacts' : 'No contacts yet — pay anyone to save them here'}
+            </Text>
           </View>
         }
-        renderItem={({ item: u, index }) => {
+        renderItem={({ item: c, index }) => {
+          const pref = prefs[c.key];
+          const displayName = pref?.nickname?.trim() || c.defaultName;
           const color = AVATAR_COLORS[index % AVATAR_COLORS.length];
-          const nets = Array.isArray(u.networks) ? u.networks : [];
           return (
             <Pressable
-              onPress={() => router.push({ pathname: '/chat', params: { userId: u.id } })}
+              onPress={() =>
+                c.kind === 'user'
+                  ? router.push({ pathname: '/chat', params: { userId: c.userId! } })
+                  : router.push({
+                      pathname: '/chat',
+                      params: { address: c.address!, network: c.networks[0] ?? 'BSC' },
+                    })
+              }
+              onLongPress={() => openMenu(c)}
               style={s.card}
             >
               <View style={[s.avatar, { backgroundColor: color }]}>
-                <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>{u.name.charAt(0).toUpperCase()}</Text>
+                <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>
+                  {displayName.replace(/^0x/i, '').charAt(0).toUpperCase()}
+                </Text>
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: C.text }}>
-                  {countryFlag((u as any).countryCode)} {u.name}
+                <Text style={{ fontSize: 15, fontWeight: '800', color: C.text }} numberOfLines={1}>
+                  {c.countryCode ? `${countryFlag(c.countryCode)} ` : ''}
+                  {displayName}
                 </Text>
-                <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600', marginTop: 1 }}>{u.payId}</Text>
-                <Text style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{u.phoneMasked}</Text>
+                <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600', marginTop: 1 }} numberOfLines={1}>
+                  {c.subtitle}
+                </Text>
+                <Text style={{ fontSize: 11, color: C.muted, marginTop: 2 }} numberOfLines={1}>
+                  {c.lastAmountText ? `Last: ${c.lastAmountText} · ${c.meta}` : c.meta}
+                </Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                {nets.length > 0 ? (
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Pressable onPress={() => openMenu(c)} hitSlop={10} style={s.moreBtn}>
+                  <Ionicons name="ellipsis-vertical" size={16} color={C.muted} />
+                </Pressable>
+                {c.networks.length > 0 ? (
                   <View style={s.netPill}>
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: C.success }}>{nets.join(' · ')}</Text>
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: C.success }}>{c.networks.join(' · ')}</Text>
                   </View>
-                ) : (
-                  <Text style={{ fontSize: 10, color: C.muted }}>No wallet linked</Text>
-                )}
-                <Ionicons name="chevron-forward" size={18} color={C.muted} style={{ marginTop: 4 }} />
+                ) : null}
               </View>
             </Pressable>
           );
         }}
       />
+
+      {/* Rename Contact Modal */}
+      <Modal visible={Boolean(renameTarget)} transparent animationType="fade" onRequestClose={() => setRenameTarget(null)}>
+        <View style={s.modalBg}>
+          <View style={s.modalCard}>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 4 }}>Name This Contact</Text>
+            <Text style={{ color: C.muted, fontSize: 12, marginBottom: 12 }} numberOfLines={1}>
+              {renameTarget?.address || renameTarget?.subtitle}
+            </Text>
+            <TextInput
+              value={renameText}
+              onChangeText={setRenameText}
+              placeholder="e.g. Mom, Office Wallet, Rahul..."
+              placeholderTextColor={C.muted}
+              autoFocus
+              style={s.modalInput}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Cancel" variant="secondary" onPress={() => setRenameTarget(null)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="Save Name" onPress={saveRename} />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <BottomNav active="contacts" />
     </View>
   );
@@ -148,6 +374,14 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.border,
   },
+  hiddenChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(139,92,246,0.16)',
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -160,4 +394,17 @@ const s = StyleSheet.create({
   },
   avatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   netPill: { backgroundColor: 'rgba(34, 197, 94, 0.16)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  moreBtn: { padding: 4 },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 22 },
+  modalCard: { backgroundColor: '#130D24', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: C.border },
+  modalInput: {
+    backgroundColor: C.bg,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 46,
+    color: '#fff',
+    borderWidth: 1,
+    borderColor: C.border,
+    fontSize: 14,
+  },
 });

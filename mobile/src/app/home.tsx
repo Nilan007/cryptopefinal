@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -12,6 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -233,8 +235,23 @@ export default function Home() {
   const [checkingBal, setCheckingBal] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const HOME_CACHE_KEY = 'cpay_home_cache_v1';
 
-  const load = useCallback(async () => {
+  // Instantly hydrate cached wallet balance & recent transactions so Home never starts blank
+  useEffect(() => {
+    AsyncStorage.getItem(HOME_CACHE_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { bal?: Balances; recent?: Tx[]; ticker?: TickerItem[] };
+        if (parsed.bal) setBal((prev) => prev ?? parsed.bal!);
+        if (parsed.recent?.length) setRecent((prev) => (prev.length ? prev : parsed.recent!));
+        if (parsed.ticker?.length) setTicker((prev) => (prev.length ? prev : parsed.ticker!));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const load = useCallback(async (attempt = 0) => {
     try {
       const [b, txRes, mk, newsRes, goldRes] = await Promise.all([
         api.get<Balances>('/v1/wallet/balances'),
@@ -249,16 +266,39 @@ export default function Home() {
       if (newsRes?.aiPulse) setAiPulse(newsRes.aiPulse);
       if (goldRes) setGoldSummary(goldRes);
       setError(null);
+      AsyncStorage.setItem(HOME_CACHE_KEY, JSON.stringify({ bal: b, recent: txRes.items, ticker: mk.items })).catch(
+        () => undefined,
+      );
     } catch (e: any) {
-      setError(e.message);
+      // Auto-retry silently up to 3 times (handles Render cold start / token hydration without manual pull-to-refresh)
+      if (attempt < 3) {
+        if (retryRef.current) clearTimeout(retryRef.current);
+        retryRef.current = setTimeout(() => {
+          load(attempt + 1);
+        }, 2200);
+      } else {
+        setError(e.message);
+      }
     }
   }, []);
 
   const checkBalancesNow = async () => {
     setCheckingBal(true);
-    await load();
+    await load(0);
     setCheckingBal(false);
   };
+
+  // Auto-load immediately when profile hydrates or app returns to foreground
+  useEffect(() => {
+    if (profile?.id) load(0);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') load(0);
+    });
+    return () => {
+      sub.remove();
+      if (retryRef.current) clearTimeout(retryRef.current);
+    };
+  }, [profile?.id, load]);
 
   useFocusEffect(
     useCallback(() => {
@@ -267,8 +307,8 @@ export default function Home() {
           if (p?.language) setLang(p.language);
         })
         .catch(() => undefined);
-      load();
-      const id = setInterval(load, 25000);
+      load(0);
+      const id = setInterval(() => load(0), 20000);
       return () => clearInterval(id);
     }, [load, reloadProfile, setLang]),
   );

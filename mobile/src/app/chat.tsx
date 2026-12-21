@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -13,8 +14,14 @@ import {
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { C, fmtInr } from '../components/ui';
+import { Button, C, fmtInr, shortAddr } from '../components/ui';
 import { api, Asset, Network, PeerThread, Tx } from '../lib/api';
+import {
+  contactKeyForAddress,
+  contactKeyForUser,
+  getContactPrefs,
+  setContactPref,
+} from '../lib/contactPrefs';
 
 const ASSET_NETWORKS: Record<Asset, Network[]> = { USDT: ['BSC', 'TRON'], BNB: ['BSC'], SOL: ['SOL'], BTC: ['BTC'] };
 
@@ -28,23 +35,60 @@ function dayLabel(iso: string) {
 }
 
 export default function ChatThread() {
-  const { userId } = useLocalSearchParams<{ userId: string }>();
+  const { userId, address, network } = useLocalSearchParams<{ userId?: string; address?: string; network?: string }>();
   const [thread, setThread] = useState<PeerThread | null>(null);
+  const [nickname, setNickname] = useState<string>('');
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
   const [asset, setAsset] = useState<Asset>('USDT');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<any>(null);
 
+  const prefKey = userId ? contactKeyForUser(userId) : address ? contactKeyForAddress(address) : '';
+
   const load = useCallback(async () => {
-    if (!userId) return;
     try {
-      const data = await api.get<PeerThread>(`/v1/transactions/with/${userId}`);
-      setThread(data);
-      setError(null);
+      const prefs = await getContactPrefs();
+      if (prefKey && prefs[prefKey]?.nickname) {
+        setNickname(prefs[prefKey].nickname!);
+      }
+
+      if (userId) {
+        const data = await api.get<PeerThread>(`/v1/transactions/with/${userId}`);
+        setThread(data);
+        setError(null);
+        return;
+      }
+
+      if (address) {
+        const target = address.trim().toLowerCase();
+        const res = await api.get<{ items: Tx[] }>('/v1/transactions?limit=100');
+        const matched = res.items
+          .filter(
+            (t) =>
+              t.to?.address?.toLowerCase() === target ||
+              t.from?.address?.toLowerCase() === target,
+          )
+          .reverse();
+        const inferredNet = (network as Network) || (matched[0]?.network as Network) || (address.startsWith('T') ? 'TRON' : 'BSC');
+        setThread({
+          peer: {
+            id: target,
+            name: shortAddr(address),
+            payId: address,
+            phoneMasked: `Direct Wallet · ${inferredNet}`,
+            networks: [inferredNet],
+            addresses: { [inferredNet]: address },
+          },
+          items: matched,
+        });
+        setError(null);
+      }
     } catch (e: any) {
       setError(e.message);
     }
-  }, [userId]);
+  }, [userId, address, network, prefKey]);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,6 +97,7 @@ export default function ChatThread() {
   );
 
   const peer = thread?.peer;
+  const displayName = nickname.trim() || peer?.name || 'Contact';
   const availableAssets: Asset[] = peer?.networks.length
     ? (['USDT', 'BNB', 'SOL', 'BTC'] as Asset[]).filter((a) => ASSET_NETWORKS[a].some((n) => peer.networks.includes(n)))
     : ['USDT', 'BNB', 'SOL', 'BTC'];
@@ -61,17 +106,25 @@ export default function ChatThread() {
   const chosenNetwork = peer ? ASSET_NETWORKS[activeAsset].find((n) => peer.networks.includes(n)) : undefined;
 
   const quickPay = () => {
-    if (!peer?.payId || !amount || Number(amount) <= 0) return;
+    const dest = address || peer?.payId;
+    if (!dest || !amount || Number(amount) <= 0) return;
     router.push({
       pathname: '/confirm',
       params: {
-        to: peer.payId,
+        to: dest,
         asset: activeAsset,
         amount,
         network: chosenNetwork ?? '',
         note: '',
       },
     });
+  };
+
+  const saveRename = async () => {
+    if (!prefKey) return;
+    await setContactPref(prefKey, { nickname: renameDraft.trim() || undefined });
+    setNickname(renameDraft.trim());
+    setRenameOpen(false);
   };
 
   if (!thread) {
@@ -99,16 +152,28 @@ export default function ChatThread() {
             <Ionicons name="arrow-back" size={24} color={C.text} />
           </Pressable>
           <View style={s.avatar}>
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>{peer!.name.charAt(0).toUpperCase()}</Text>
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>
+              {displayName.replace(/^0x/i, '').charAt(0).toUpperCase()}
+            </Text>
           </View>
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }} numberOfLines={1}>
-              {peer!.name}
+              {displayName}
             </Text>
-            <Text style={{ fontSize: 12, color: C.muted }}>
-              {peer!.payId} · {peer!.phoneMasked}
+            <Text style={{ fontSize: 11, color: C.muted }} numberOfLines={1}>
+              {address ? shortAddr(address) : `${peer!.payId} · ${peer!.phoneMasked}`}
             </Text>
           </View>
+          <Pressable
+            onPress={() => {
+              setRenameDraft(nickname || (address ? '' : peer!.name));
+              setRenameOpen(true);
+            }}
+            hitSlop={10}
+            style={{ padding: 6, marginRight: 4 }}
+          >
+            <Ionicons name="pencil-outline" size={18} color="#C4B5FD" />
+          </Pressable>
           {peer!.networks.length > 0 ? (
             <View style={{ backgroundColor: 'rgba(34, 197, 94, 0.16)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
               <Text style={{ fontSize: 10, fontWeight: '800', color: C.success }}>{peer!.networks.join(' · ')}</Text>
@@ -128,7 +193,7 @@ export default function ChatThread() {
               <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="chatbubble-ellipses-outline" size={28} color={C.primary} />
               </View>
-              <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginTop: 12 }}>No payments with {peer!.name} yet</Text>
+              <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginTop: 12 }}>No payments with {displayName} yet</Text>
               <Text style={{ color: C.muted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>
                 Enter an amount below to send directly from your linked wallet.
               </Text>
@@ -195,11 +260,11 @@ export default function ChatThread() {
           ))}
         </ScrollView>
 
-        {/* Bottom Quick-Pay Bar (Screenshot 1) */}
+        {/* Bottom Quick-Pay Bar */}
         <SafeAreaView edges={['bottom']} style={s.composerWrap}>
           {peer!.networks.length === 0 ? (
             <Text style={{ color: C.danger, fontSize: 12, paddingHorizontal: 14, paddingBottom: 6 }}>
-              {peer!.name} hasn't linked a crypto wallet yet.
+              {displayName} hasn't linked a crypto wallet yet.
             </Text>
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8, gap: 6 }}>
@@ -236,6 +301,31 @@ export default function ChatThread() {
           </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
+
+      {/* Rename Modal */}
+      <Modal visible={renameOpen} transparent animationType="fade" onRequestClose={() => setRenameOpen(false)}>
+        <View style={s.modalBg}>
+          <View style={s.modalCard}>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 8 }}>Name This Contact</Text>
+            <TextInput
+              value={renameDraft}
+              onChangeText={setRenameDraft}
+              placeholder="Enter custom contact name..."
+              placeholderTextColor={C.muted}
+              autoFocus
+              style={s.modalInput}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Cancel" variant="secondary" onPress={() => setRenameOpen(false)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button title="Save" onPress={saveRename} />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -258,9 +348,8 @@ const s = StyleSheet.create({
     backgroundColor: C.bg,
     borderRadius: 14,
     paddingHorizontal: 14,
-    fontSize: 15,
-    fontWeight: '700',
     color: C.text,
+    fontSize: 15,
     borderWidth: 1,
     borderColor: C.border,
   },
@@ -271,5 +360,17 @@ const s = StyleSheet.create({
     backgroundColor: C.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 22 },
+  modalCard: { backgroundColor: '#130D24', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: C.border },
+  modalInput: {
+    backgroundColor: C.bg,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 46,
+    color: '#fff',
+    borderWidth: 1,
+    borderColor: C.border,
+    fontSize: 14,
   },
 });
