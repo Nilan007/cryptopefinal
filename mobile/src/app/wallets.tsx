@@ -197,22 +197,29 @@ export default function Wallets() {
   };
 
   const onClearSlot = (slot: WalletSlot) => {
-    Alert.alert(`Disconnect Wallet ${slot}?`, `Remove all linked chains from Wallet ${slot}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Disconnect',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const res = await api.delete<{ wallets: LinkedWallet[] }>(`/v1/wallets/slot/${slot}`);
-            setWallets(res.wallets);
-            load();
-          } catch (e: any) {
-            setError(e.message);
-          }
+    Alert.alert(
+      `Disconnect Wallet ${slot}?`,
+      `This disconnects Wallet ${slot} and clears its active WalletConnect session so you can connect any old or new wallet.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect Wallet',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await disconnectWalletConnect().catch(() => undefined);
+              setWcConnected(null);
+              const res = await api.delete<{ wallets: LinkedWallet[] }>(`/v1/wallets/slot/${slot}`);
+              setWallets(res.wallets);
+              setNotice(`Wallet ${slot} disconnected. You can now connect any old or new wallet below.`);
+              load();
+            } catch (e: any) {
+              setError(e.message);
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const onDisconnectWc = async () => {
@@ -291,8 +298,22 @@ export default function Wallets() {
             {slotMeta.name} ({slotMeta.colorName}) · Linked Networks
           </Text>
           {slotWallets.length > 0 ? (
-            <Pressable onPress={() => onClearSlot(selectedSlot)}>
-              <Text style={{ color: '#F87171', fontSize: 12, fontWeight: '700' }}>Clear Slot</Text>
+            <Pressable
+              onPress={() => onClearSlot(selectedSlot)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                borderWidth: 1,
+                borderColor: 'rgba(239, 68, 68, 0.4)',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+              }}
+            >
+              <Ionicons name="power-outline" size={13} color="#F87171" />
+              <Text style={{ color: '#F87171', fontSize: 11, fontWeight: '800' }}>Disconnect Wallet</Text>
             </Pressable>
           ) : null}
         </View>
