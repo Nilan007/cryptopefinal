@@ -341,19 +341,25 @@ export default function GoldScreen() {
 
                 {overview?.buyPricePerGramLocal !== null && overview?.buyPricePerGramLocal !== undefined ? (
                   <>
-                    <View style={{ flexDirection: 'row', gap: 16, marginTop: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={s.rateLabel}>Price / gram</Text>
+                        <Text style={s.rateLabel}>Buy 24K / gram</Text>
                         <Text style={s.rateVal}>
                           {overview.currencySymbol}
                           {overview.buyPricePerGramLocal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                         </Text>
+                        <Text style={{ color: '#FDE047', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+                          {overview.currencySymbol}{overview.buyPricePerMgLocal?.toFixed(4)} / mg
+                        </Text>
                       </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.rateLabel}>Price / mg</Text>
-                        <Text style={s.rateValSmall}>
+                      <View style={{ flex: 1, borderLeftWidth: 1, borderLeftColor: 'rgba(251,191,36,0.2)', paddingLeft: 12 }}>
+                        <Text style={s.rateLabel}>Sell 24K / gram</Text>
+                        <Text style={[s.rateValSmall, { color: '#34D399', marginTop: 2 }]}>
                           {overview.currencySymbol}
-                          {overview.buyPricePerMgLocal?.toFixed(4)}
+                          {(overview.sellPricePerGramLocal ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                        </Text>
+                        <Text style={{ color: '#6EE7B7', fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+                          {overview.currencySymbol}{(overview.sellPricePerMgLocal ?? 0).toFixed(4)} / mg
                         </Text>
                       </View>
                     </View>
@@ -377,6 +383,16 @@ export default function GoldScreen() {
                   </View>
                 ) : null}
               </Card>
+
+              {/* Buy / Sell Quick Mode Switcher */}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                <Pressable style={[s.modeTab, s.modeTabActive]}>
+                  <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>Buy 24K Gold</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push('/gold-wallet')} style={s.modeTab}>
+                  <Text style={{ color: '#FDE047', fontWeight: '800', fontSize: 13 }}>Sell / Redeem Gold ›</Text>
+                </Pressable>
+              </View>
 
               {/* Step 1: Build Quote */}
               {!quote ? (
@@ -748,4 +764,17 @@ const s = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   termsBody: { color: '#E2E8F0', fontSize: 13, lineHeight: 20 },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: 'rgba(251,191,36,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(251,191,36,0.3)',
+  },
+  modeTabActive: {
+    backgroundColor: '#D97706',
+    borderColor: '#F59E0B',
+  },
 });

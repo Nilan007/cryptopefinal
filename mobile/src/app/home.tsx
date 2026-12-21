@@ -222,6 +222,13 @@ export default function Home() {
   const [ticker, setTicker] = useState<TickerItem[]>([]);
   const [aiPulse, setAiPulse] = useState<string | null>(null);
   const [recent, setRecent] = useState<Tx[]>([]);
+  const [goldSummary, setGoldSummary] = useState<{
+    enabled: boolean;
+    buyingAvailable: boolean;
+    currencySymbol: string;
+    buyPricePerGramLocal: number | null;
+    sellPricePerGramLocal: number | null;
+  } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [checkingBal, setCheckingBal] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
@@ -229,16 +236,18 @@ export default function Home() {
 
   const load = useCallback(async () => {
     try {
-      const [b, txRes, mk, newsRes] = await Promise.all([
+      const [b, txRes, mk, newsRes, goldRes] = await Promise.all([
         api.get<Balances>('/v1/wallet/balances'),
         api.get<{ items: Tx[] }>('/v1/transactions?limit=5'),
         api.get<{ items: TickerItem[] }>('/v1/market/ticker').catch(() => ({ items: [] })),
         api.get<{ aiPulse: string }>('/v1/ai/news').catch(() => null),
+        api.get<any>('/v1/gold/overview').catch(() => null),
       ]);
       setBal(b);
       setRecent(txRes.items);
       if (mk.items.length) setTicker(mk.items);
       if (newsRes?.aiPulse) setAiPulse(newsRes.aiPulse);
+      if (goldRes) setGoldSummary(goldRes);
       setError(null);
     } catch (e: any) {
       setError(e.message);
@@ -442,6 +451,55 @@ export default function Home() {
                 <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
+          </View>
+
+          {/* 24K Digital Gold — Buy & Sell Showcase Card */}
+          <View style={{ paddingHorizontal: CARD_HORIZONTAL_PAD, marginTop: 14 }}>
+            <Pressable
+              onPress={() => router.push('/gold')}
+              style={({ pressed }) => [s.goldHomeCard, pressed && { opacity: 0.92 }]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Icon2D name="gold" size={44} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900' }}>{t('gold')}</Text>
+                    <View
+                      style={{
+                        backgroundColor: goldSummary?.buyingAvailable ? 'rgba(34,197,94,0.2)' : 'rgba(251,191,36,0.2)',
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: goldSummary?.buyingAvailable ? C.success : '#FDE047',
+                          fontSize: 9,
+                          fontWeight: '900',
+                        }}
+                      >
+                        {goldSummary?.buyingAvailable ? 'LIVE 24K' : 'BUY · SELL'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: '#FDE68A', fontSize: 11, fontWeight: '600', marginTop: 2 }}>
+                    {goldSummary?.buyPricePerGramLocal
+                      ? `Buy ${goldSummary.currencySymbol}${goldSummary.buyPricePerGramLocal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}/g · Sell ${goldSummary.currencySymbol}${(goldSummary.sellPricePerGramLocal ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}/g`
+                      : '999.9 Pure 24K Gold · Buy from ₹10 eq · Sell anytime'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#FDE047" />
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <Pressable onPress={() => router.push('/gold')} style={s.goldHomeBuyBtn}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{t('buyGold')}</Text>
+                </Pressable>
+                <Pressable onPress={() => router.push('/gold-wallet')} style={s.goldHomeSellBtn}>
+                  <Text style={{ color: '#FDE047', fontSize: 12, fontWeight: '800' }}>Sell / {t('goldWallet')}</Text>
+                </Pressable>
+              </View>
+            </Pressable>
           </View>
 
           {/* Continuous Right-to-Left Live Market Ticker */}
@@ -734,6 +792,29 @@ const s = StyleSheet.create({
     gap: 6,
   },
   subTileText: { color: '#F3EEFF', fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
+  goldHomeCard: {
+    borderRadius: 18,
+    padding: 14,
+    backgroundColor: 'rgba(34, 24, 12, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.38)',
+  },
+  goldHomeBuyBtn: {
+    flex: 1,
+    backgroundColor: '#D97706',
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  goldHomeSellBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(253, 224, 71, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 224, 71, 0.32)',
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   sectionLink: { color: '#9B95B5', fontSize: 13, fontWeight: '600' },
