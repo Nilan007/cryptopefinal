@@ -15,7 +15,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, C, fmtInr, shortAddr } from '../components/ui';
-import { api, Asset, Network, PeerThread, Tx } from '../lib/api';
+import { api, Asset, Balances, Network, PeerThread, Tx, WalletCard } from '../lib/api';
 import {
   contactKeyForAddress,
   contactKeyForUser,
@@ -41,6 +41,9 @@ export default function ChatThread() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [asset, setAsset] = useState<Asset>('USDT');
+  const [selectedNetwork, setSelectedNetwork] = useState<Network>('BSC');
+  const [walletCards, setWalletCards] = useState<WalletCard[]>([]);
+  const [selectedSlot, setSelectedSlot] = useState<number | undefined>(undefined);
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<any>(null);
@@ -49,7 +52,14 @@ export default function ChatThread() {
 
   const load = useCallback(async () => {
     try {
-      const prefs = await getContactPrefs();
+      const [prefs, balRes] = await Promise.all([
+        getContactPrefs(),
+        api.get<Balances>('/v1/wallet/balances').catch(() => null),
+      ]);
+      if (balRes?.walletCards?.length) {
+        setWalletCards(balRes.walletCards);
+        setSelectedSlot((prev) => prev ?? balRes.walletCards![0].slot);
+      }
       if (prefKey && prefs[prefKey]?.nickname) {
         setNickname(prefs[prefKey].nickname!);
       }
@@ -98,12 +108,9 @@ export default function ChatThread() {
 
   const peer = thread?.peer;
   const displayName = nickname.trim() || peer?.name || 'Contact';
-  const availableAssets: Asset[] = peer?.networks.length
-    ? (['USDT', 'BNB', 'SOL', 'BTC'] as Asset[]).filter((a) => ASSET_NETWORKS[a].some((n) => peer.networks.includes(n)))
-    : ['USDT', 'BNB', 'SOL', 'BTC'];
-
-  const activeAsset = availableAssets.includes(asset) ? asset : availableAssets[0];
-  const chosenNetwork = peer ? ASSET_NETWORKS[activeAsset].find((n) => peer.networks.includes(n)) : undefined;
+  const ALL_ASSETS: Asset[] = ['USDT', 'BNB', 'SOL', 'BTC'];
+  const assetNets = ASSET_NETWORKS[asset];
+  const activeNetwork: Network = assetNets.includes(selectedNetwork) ? selectedNetwork : assetNets[0];
 
   const quickPay = () => {
     const dest = address || peer?.payId;
@@ -112,9 +119,10 @@ export default function ChatThread() {
       pathname: '/confirm',
       params: {
         to: dest,
-        asset: activeAsset,
+        asset,
         amount,
-        network: chosenNetwork ?? '',
+        network: activeNetwork,
+        walletSlot: selectedSlot ? String(selectedSlot) : '',
         note: '',
       },
     });
@@ -260,40 +268,91 @@ export default function ChatThread() {
           ))}
         </ScrollView>
 
-        {/* Bottom Quick-Pay Bar */}
+        {/* Bottom Quick-Pay Bar: Wallet Selector + All 4 Coins (USDT, BNB, SOL, BTC) + Network */}
         <SafeAreaView edges={['bottom']} style={s.composerWrap}>
-          {peer!.networks.length === 0 ? (
-            <Text style={{ color: C.danger, fontSize: 12, paddingHorizontal: 14, paddingBottom: 6 }}>
-              {displayName} hasn't linked a crypto wallet yet.
-            </Text>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8, gap: 6 }}>
-              {availableAssets.map((a) => (
-                <Pressable
-                  key={a}
-                  onPress={() => setAsset(a)}
-                  style={[s.assetPill, activeAsset === a && { backgroundColor: C.primary, borderColor: C.primary }]}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: activeAsset === a ? '#fff' : C.text }}>{a}</Text>
-                </Pressable>
-              ))}
+          {walletCards.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 6, gap: 6 }}
+            >
+              {walletCards.map((w) => {
+                const active = selectedSlot === w.slot;
+                const dotColor = w.theme === 'navy' ? '#60A5FA' : w.theme === 'orange' ? '#FB923C' : '#34D399';
+                return (
+                  <Pressable
+                    key={w.slot}
+                    onPress={() => setSelectedSlot(w.slot)}
+                    style={[
+                      s.assetPill,
+                      { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                      active && { backgroundColor: 'rgba(139,92,246,0.28)', borderColor: C.primary },
+                    ]}
+                  >
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dotColor }} />
+                    <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#fff' : C.muted }}>
+                      {w.name} ({w.label})
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </ScrollView>
-          )}
+          ) : null}
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 8, gap: 6 }}
+          >
+            {ALL_ASSETS.map((a) => (
+              <Pressable
+                key={a}
+                onPress={() => {
+                  setAsset(a);
+                  setSelectedNetwork(ASSET_NETWORKS[a][0]);
+                }}
+                style={[s.assetPill, asset === a && { backgroundColor: C.primary, borderColor: C.primary }]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: asset === a ? '#fff' : C.text }}>{a}</Text>
+              </Pressable>
+            ))}
+            {assetNets.length > 1 ? (
+              assetNets.map((net) => (
+                <Pressable
+                  key={net}
+                  onPress={() => setSelectedNetwork(net)}
+                  style={[
+                    s.assetPill,
+                    activeNetwork === net && { backgroundColor: 'rgba(34,197,94,0.22)', borderColor: C.success },
+                  ]}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: activeNetwork === net ? C.success : C.muted }}>
+                    {net}
+                  </Text>
+                </Pressable>
+              ))
+            ) : (
+              <View style={[s.assetPill, { borderColor: 'rgba(255,255,255,0.12)' }]}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: C.muted }}>{activeNetwork}</Text>
+              </View>
+            )}
+          </ScrollView>
+
           <View style={s.composerRow}>
             <TextInput
               value={amount}
               onChangeText={(t) => setAmount(t.replace(',', '.').replace(/[^0-9.]/g, ''))}
-              placeholder={`Enter ${activeAsset} amount to pay`}
+              placeholder={`Enter ${asset} (${activeNetwork}) amount to pay`}
               placeholderTextColor="#94A3B8"
               keyboardType="decimal-pad"
               style={s.composerInput}
             />
             <Pressable
               onPress={quickPay}
-              disabled={peer!.networks.length === 0 || !amount || Number(amount) <= 0}
+              disabled={!amount || Number(amount) <= 0}
               style={[
                 s.sendBtn,
-                (peer!.networks.length === 0 || !amount || Number(amount) <= 0) && { opacity: 0.45 },
+                (!amount || Number(amount) <= 0) && { opacity: 0.45 },
               ]}
             >
               <Ionicons name="send" size={18} color="#fff" />
