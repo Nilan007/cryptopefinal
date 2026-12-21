@@ -13,8 +13,12 @@ import { adapters } from './chains';
 export async function buildServer() {
   const app = Fastify({ loggerInstance: logger as unknown as FastifyBaseLogger, trustProxy: true, bodyLimit: 32 * 1024 });
 
-  await app.register(helmet);
-  await app.register(cors, { origin: false }); // mobile app only; enable origins if you add a web client
+  await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' } });
+  await app.register(cors, {
+    origin: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
   await app.register(rateLimit, {
     global: true,
     max: 300,

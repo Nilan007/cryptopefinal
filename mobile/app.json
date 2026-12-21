@@ -16,6 +16,11 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.cryptope.app"
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    },
     "android": {
       "package": "com.cryptope.app",
       "versionCode": 1,

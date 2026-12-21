@@ -1,5 +1,5 @@
 import 'react-native-get-random-values';
-import { ImageSourcePropType, Linking } from 'react-native';
+import { ImageSourcePropType, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SignClient from '@walletconnect/sign-client';
 import type { SessionTypes } from '@walletconnect/types';
@@ -291,8 +291,31 @@ export async function connectWallet(provider: WalletProviderId): Promise<{
   accounts: { chain: Network; address: string; walletProvider: string }[];
   walletName: string;
 }> {
-  const client = await getSignClient();
   const app = WALLET_APPS.find((w) => w.id === provider) ?? WALLET_APPS[0];
+
+  // On Web browsers, support direct MetaMask / Trust / OKX / Coinbase (window.ethereum) & Phantom (window.solana) extensions
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const w = window as any;
+    if (provider === 'phantom' && w.solana?.isPhantom) {
+      const resp = await w.solana.connect();
+      const addr = resp?.publicKey?.toString?.();
+      if (!addr) throw new Error('Phantom connection cancelled');
+      await AsyncStorage.setItem(PROVIDER_KEY, provider);
+      return { accounts: [{ chain: 'SOL', address: addr, walletProvider: provider }], walletName: 'Phantom' };
+    }
+    if (w.ethereum?.request) {
+      const accs: string[] = await w.ethereum.request({ method: 'eth_requestAccounts' });
+      if (!accs?.length) throw new Error('No wallet account shared');
+      await AsyncStorage.setItem(PROVIDER_KEY, provider);
+      return {
+        accounts: [{ chain: 'BSC', address: accs[0], walletProvider: provider }],
+        walletName: app.name,
+      };
+    }
+    throw new Error('Install the MetaMask, Trust Wallet, or Phantom browser extension, or paste your public wallet address below.');
+  }
+
+  const client = await getSignClient();
 
   const { uri, approval } = await client.connect({
     optionalNamespaces: {
@@ -354,6 +377,23 @@ export async function requestWalletApproval(
   preferredProvider?: string,
 ): Promise<{ mode: 'walletconnect' | 'deeplink'; txHash?: string }> {
   const provider = ((preferredProvider as WalletProviderId) || (await getSavedWalletProvider())) as WalletProviderId;
+
+  // On Web browsers, approve EVM transactions directly via injected wallet extension (MetaMask / Trust / OKX)
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && req.kind === 'evm') {
+    const eth = (window as any).ethereum;
+    if (eth?.request) {
+      try {
+        await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x38' }] });
+      } catch {
+        /* user may already be on BSC or approve switch in wallet */
+      }
+      const txHash: string = await eth.request({
+        method: 'eth_sendTransaction',
+        params: [req.tx],
+      });
+      return { mode: 'walletconnect', txHash };
+    }
+  }
 
   if (req.kind === 'bitcoin') {
     const canBtc = await Linking.canOpenURL(req.deepLinks.bitcoin).catch(() => false);

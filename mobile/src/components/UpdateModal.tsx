@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, C, CpLogo } from './ui';
@@ -31,6 +31,7 @@ export function UpdateModal() {
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
 
   const checkForUpdate = useCallback(async () => {
+    if (Platform.OS === 'web') return;
     try {
       const res = await fetch(`${API_URL}/v1/app/version`);
       if (!res.ok) return;
