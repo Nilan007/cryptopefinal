@@ -8,6 +8,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, ProfileAvatar, Screen } from '../components/ui';
 import { LanguagePicker } from '../components/LanguagePicker';
+import { triggerInAppUpdateCheck } from '../components/UpdateModal';
 import { api, API_URL } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COUNTRIES, getCountry } from '../lib/countries';
@@ -116,19 +117,13 @@ export default function Settings() {
     setUpdateMsg(null);
     try {
       const cur = Constants.expoConfig?.version ?? '1.0.0';
-      const info = await api.get<{ latestVersion: string; releaseNotes: string; downloadUrl: string }>('/v1/app/version');
-      if (info.latestVersion && info.latestVersion !== cur) {
-        Alert.alert(
-          `Update Available (v${info.latestVersion})`,
-          info.releaseNotes || 'A new version of CryptoPe is ready.',
-          [
-            { text: 'Later', style: 'cancel' },
-            { text: 'Update Now', onPress: () => Linking.openURL(info.downloadUrl).catch(() => undefined) },
-          ],
-        );
-      } else {
+      const status = await triggerInAppUpdateCheck();
+      if (status === 'up-to-date') {
         setUpdateMsg(`CryptoPe v${cur} is up to date ✓`);
+      } else if (status === 'error') {
+        setUpdateMsg('Could not check updates right now. Please try again.');
       }
+      // If status === 'updating', the native 1% -> 100% UpdateModal is already open on screen!
     } catch {
       setUpdateMsg('Could not check updates right now.');
     } finally {

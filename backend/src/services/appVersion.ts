@@ -30,12 +30,12 @@ export async function getLatestAppVersion(): Promise<AppVersionInfo> {
     }
   }
 
+  const safeEnvApk = config.APP_APK_URL?.toLowerCase().endsWith('.apk') ? config.APP_APK_URL : '';
   const fallback: AppVersionInfo = {
     latestVersion: cleanVersion(config.APP_LATEST_VERSION),
     minVersion: cleanVersion(config.APP_MIN_VERSION),
     releaseNotes: config.APP_RELEASE_NOTES,
-    downloadUrl:
-      config.APP_APK_URL || `https://github.com/${config.GITHUB_REPO}/releases/latest`,
+    downloadUrl: safeEnvApk,
     publishedAt: new Date().toISOString(),
     source: 'env',
   };

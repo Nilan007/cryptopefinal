@@ -27,6 +27,17 @@ function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+let manualCheckHandler: (() => Promise<'updating' | 'up-to-date' | 'error'>) | null = null;
+
+/**
+ * Triggers the native 1% -> 100% in-app updater modal from anywhere (e.g. Profile & Settings).
+ * Never opens a browser or exposes any source code / GitHub URL.
+ */
+export async function triggerInAppUpdateCheck(): Promise<'updating' | 'up-to-date' | 'error'> {
+  if (!manualCheckHandler) return 'error';
+  return manualCheckHandler();
+}
+
 export function UpdateModal() {
   const currentVersion = Constants.expoConfig?.version ?? '1.0.0';
   const [updateInfo, setUpdateInfo] = useState<VersionInfo | null>(null);
@@ -36,34 +47,40 @@ export function UpdateModal() {
   const [mbText, setMbText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const checkForUpdate = useCallback(async () => {
-    if (Platform.OS === 'web') return;
+  const checkForUpdate = useCallback(async (): Promise<'updating' | 'up-to-date' | 'error'> => {
+    if (Platform.OS === 'web') return 'up-to-date';
     try {
       const res = await fetch(`${API_URL}/v1/app/version`);
-      if (!res.ok) return;
+      if (!res.ok) return 'error';
       const data = (await res.json()) as VersionInfo;
-      // Only show modal if a newer version has a direct .apk download URL
+      // Only show modal if a newer version has a direct .apk download URL (never open web/GitHub pages)
       if (
         data.latestVersion &&
         data.downloadUrl &&
-        data.downloadUrl.toLowerCase().includes('.apk') &&
+        data.downloadUrl.toLowerCase().endsWith('.apk') &&
         compareSemver(data.latestVersion, currentVersion) > 0
       ) {
         setUpdateInfo(data);
+        return 'updating';
       } else {
         setUpdateInfo(null);
+        return 'up-to-date';
       }
     } catch {
-      /* ignore transient network errors */
+      return 'error';
     }
   }, [currentVersion]);
 
   useEffect(() => {
+    manualCheckHandler = checkForUpdate;
     checkForUpdate();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') checkForUpdate();
     });
-    return () => sub.remove();
+    return () => {
+      if (manualCheckHandler === checkForUpdate) manualCheckHandler = null;
+      sub.remove();
+    };
   }, [checkForUpdate]);
 
   const startInAppUpdate = async () => {
