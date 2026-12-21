@@ -49,12 +49,26 @@ export default function Confirm() {
   const payInstantlyNoPopup = async () => {
     if (!prep) return;
     if (profile?.hasPin && pin.trim().length !== 6) {
-      setError('Enter your 6-digit PIN to confirm instant transfer.');
+      setError('Enter your 6-digit PIN to confirm payment.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      // If $1,000 allowance isn't set yet or ran out, seamlessly request a fresh $1,000 approval once, then execute immediately
+      const needed = Number(prep.quote.amount);
+      if (instantAllowance < needed) {
+        const cap = Math.max(1000, Math.ceil(needed));
+        const appPrep = await api.post<{ walletRequest: any; senderWallet: { walletProvider: string } }>(
+          '/v1/pay/instant-usdt/approve-prepare',
+          { capUsdt: cap, walletSlot: walletSlotNum },
+        );
+        await requestWalletApproval(appPrep.walletRequest, appPrep.senderWallet?.walletProvider);
+        // Wait briefly for BSC block to include the approval
+        await new Promise((r) => setTimeout(r, 3500));
+        setInstantAllowance(cap);
+      }
+
       const tx = await api.post<Tx>('/v1/pay/instant-usdt/send', {
         to: p.to,
         amount: prep.quote.amount,
@@ -141,11 +155,10 @@ export default function Confirm() {
   const r = quote.recipient;
   const walletLabel =
     WALLET_APPS.find((w) => w.id === senderWallet?.walletProvider)?.name ?? senderWallet?.walletProvider ?? 'Connected Wallet';
-  const canInstantUsdt =
+  const isBscUsdtInstant =
     instantConfigured &&
     quote.asset === 'USDT' &&
-    quote.network === 'BSC' &&
-    instantAllowance >= Number(quote.amount);
+    quote.network === 'BSC';
 
   return (
     <Screen>
@@ -178,39 +191,34 @@ export default function Confirm() {
 
       <ErrorText>{error}</ErrorText>
 
-      {canInstantUsdt ? (
-        <Card style={{ borderColor: 'rgba(34, 197, 94, 0.45)', backgroundColor: 'rgba(10, 28, 22, 0.9)' }}>
-          <Text style={{ color: C.success, fontWeight: '900', fontSize: 14, marginBottom: 4 }}>
-            ⚡ 1-Tap Instant Pay Ready (No Wallet Popup)
-          </Text>
-          <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
-            Pre-approved limit: ${instantAllowance.toFixed(2)} USDT · Transfers directly on BSC without leaving CryptoPe.
-          </Text>
+      {isBscUsdtInstant ? (
+        <>
           {profile?.hasPin ? (
-            <Field
-              label="Enter 6-digit PIN"
-              value={pin}
-              onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
-              keyboardType="number-pad"
-              secureTextEntry
-              maxLength={6}
-              placeholder="••••••"
-            />
+            <Card>
+              <Field
+                label="Enter 6-digit PIN"
+                value={pin}
+                onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                placeholder="••••••"
+              />
+            </Card>
           ) : null}
           <Button
-            title={busy ? 'Sending USDT on BSC…' : `⚡ Pay ${quote.amount} USDT Instantly`}
+            title={busy ? 'Sending USDT…' : `Pay ${quote.amount} USDT`}
             onPress={payInstantlyNoPopup}
             loading={busy}
           />
-        </Card>
-      ) : null}
-
-      <Button
-        title={busy ? `Waiting for ${walletLabel}…` : canInstantUsdt ? `Or Approve Manually in ${walletLabel}` : `Approve in ${walletLabel}`}
-        variant={canInstantUsdt ? 'secondary' : 'primary'}
-        onPress={approveInWallet}
-        loading={busy}
-      />
+        </>
+      ) : (
+        <Button
+          title={busy ? `Waiting for ${walletLabel}…` : `Approve in ${walletLabel}`}
+          onPress={approveInWallet}
+          loading={busy}
+        />
+      )}
 
       {openedDeepLink ? (
         <Card style={{ marginTop: 16 }}>

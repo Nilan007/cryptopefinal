@@ -59,7 +59,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(access ? { Authorization: `Bearer ${access}` } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,

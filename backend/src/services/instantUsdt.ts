@@ -18,7 +18,7 @@ const ERC20_ABI = [
 const erc20Iface = new ethers.Interface(ERC20_ABI);
 
 function getRelayerSigner(): ethers.Wallet | null {
-  const pk = config.BSC_RELAYER_PRIVATE_KEY.trim();
+  const pk = config.BSC_RELAYER_PRIVATE_KEY.trim().replace(/^['"]|['"]$/g, '').trim();
   if (!pk) return null;
   try {
     const bsc = adapter('BSC') as any;

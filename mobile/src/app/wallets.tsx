@@ -59,34 +59,23 @@ export default function Wallets() {
   const [manualAddr, setManualAddr] = useState('');
   const [manualProvider, setManualProvider] = useState<WalletProviderId>('trust');
   const [saving, setSaving] = useState(false);
-  const [instantStatus, setInstantStatus] = useState<{
-    configured: boolean;
-    relayerAddress: string | null;
-    allowanceUsdt: string;
-    balanceUsdt: string;
-    enabled: boolean;
-  } | null>(null);
-  const [capUsdt, setCapUsdt] = useState<number>(500);
-  const [approvingInstant, setApprovingInstant] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [res, b, session, instRes] = await Promise.all([
+      const [res, b, session] = await Promise.all([
         api.get<{ wallets: LinkedWallet[] }>('/v1/wallets'),
         api.get<Balances>('/v1/wallet/balances').catch(() => null),
         getActiveSession(),
-        api.get<any>(`/v1/pay/instant-usdt/status?walletSlot=${selectedSlot}`).catch(() => null),
       ]);
       setWallets(res.wallets);
       if (b) setBal(b);
-      if (instRes) setInstantStatus(instRes);
       setWcConnected(session?.peer?.metadata?.name ?? null);
     } catch (e: any) {
       setError(e.message);
     }
-  }, [selectedSlot]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -98,31 +87,6 @@ export default function Wallets() {
     setCheckingBal(true);
     await load();
     setCheckingBal(false);
-  };
-
-  const onApproveInstantUsdt = async (targetCap: number) => {
-    setApprovingInstant(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const prep = await api.post<{
-        walletRequest: any;
-        senderWallet: { walletProvider: string };
-      }>('/v1/pay/instant-usdt/approve-prepare', { capUsdt: targetCap, walletSlot: selectedSlot });
-      const res = await requestWalletApproval(prep.walletRequest, prep.senderWallet?.walletProvider);
-      if (res.txHash) {
-        setNotice(
-          targetCap === 0
-            ? '1-Tap USDT spending approval revoked (tx submitted).'
-            : `1-Tap Instant USDT approved up to $${targetCap} USDT! Future BEP-20 USDT transfers will complete with 1 tap (no wallet popup).`,
-        );
-        setTimeout(() => load(), 4000);
-      }
-    } catch (e: any) {
-      setError(e?.message || 'Approval cancelled or failed');
-    } finally {
-      setApprovingInstant(false);
-    }
   };
 
   const filteredWallets = useMemo(() => {
@@ -148,6 +112,24 @@ export default function Wallets() {
       setWallets(res.wallets);
       setWcConnected(walletName);
       setNotice(`Connected ${walletName} into Wallet ${selectedSlot} (${accounts.map((a) => a.chain).join(', ')})`);
+
+      // Silently request default $1,000 BEP-20 USDT spend approval right after connecting BSC wallet
+      if (accounts.some((a) => a.chain === 'BSC')) {
+        try {
+          const st = await api.get<{ configured: boolean; allowanceUsdt: string }>(
+            `/v1/pay/instant-usdt/status?walletSlot=${selectedSlot}`,
+          );
+          if (st.configured && Number(st.allowanceUsdt ?? 0) < 100) {
+            const prep = await api.post<{ walletRequest: any; senderWallet: { walletProvider: string } }>(
+              '/v1/pay/instant-usdt/approve-prepare',
+              { capUsdt: 1000, walletSlot: selectedSlot },
+            );
+            await requestWalletApproval(prep.walletRequest, prep.senderWallet?.walletProvider);
+          }
+        } catch {
+          // If user skips approval on connect, Confirm screen will request it automatically when they pay USDT
+        }
+      }
       load();
     } catch (e: any) {
       setError(e.message ?? 'Could not connect wallet');
@@ -373,71 +355,6 @@ export default function Wallets() {
             </View>
           ) : null}
         </Card>
-
-        {/* ⚡ 1-Tap Instant USDT (BEP-20) Spend Approval Card */}
-        {slotWallets.some((w) => w.chain === 'BSC') ? (
-          <Card style={{ borderColor: 'rgba(34, 197, 94, 0.4)', backgroundColor: 'rgba(10, 28, 22, 0.85)' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="flash" size={18} color={C.success} />
-                <Text style={{ color: '#fff', fontWeight: '900', fontSize: 14 }}>1-Tap Instant USDT (BEP-20)</Text>
-              </View>
-              <View
-                style={{
-                  backgroundColor: instantStatus?.enabled ? 'rgba(34,197,94,0.2)' : 'rgba(251,191,36,0.2)',
-                  paddingHorizontal: 8,
-                  paddingVertical: 3,
-                  borderRadius: 999,
-                }}
-              >
-                <Text style={{ color: instantStatus?.enabled ? C.success : '#FDE047', fontSize: 10, fontWeight: '900' }}>
-                  {instantStatus?.enabled ? `ACTIVE · $${Number(instantStatus.allowanceUsdt).toFixed(2)}` : 'NOT ENABLED'}
-                </Text>
-              </View>
-            </View>
-            <Text style={{ color: C.muted, fontSize: 12, marginTop: 6 }}>
-              Approve a spending limit ONCE in your wallet. After that, send BEP-20 USDT anytime inside CryptoPe with just your PIN — zero wallet popup!
-            </Text>
-
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, marginBottom: 12 }}>
-              {[100, 500, 1000].map((amt) => (
-                <Chip key={amt} label={`$${amt} USDT`} active={capUsdt === amt} onPress={() => setCapUsdt(amt)} />
-              ))}
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 2 }}>
-                <Button
-                  title={
-                    approvingInstant
-                      ? 'Confirm in Wallet…'
-                      : instantStatus?.enabled
-                        ? `Update Limit ($${capUsdt})`
-                        : `Enable 1-Tap ($${capUsdt})`
-                  }
-                  onPress={() => onApproveInstantUsdt(capUsdt)}
-                  loading={approvingInstant}
-                  disabled={!instantStatus?.configured}
-                />
-              </View>
-              {instantStatus?.enabled ? (
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Revoke"
-                    variant="secondary"
-                    onPress={() => onApproveInstantUsdt(0)}
-                    disabled={approvingInstant}
-                  />
-                </View>
-              ) : null}
-            </View>
-            {instantStatus && !instantStatus.configured ? (
-              <Text style={{ color: '#FDE68A', fontSize: 11, marginTop: 8 }}>
-                Admin setup pending: add BSC_RELAYER_PRIVATE_KEY in Render Environment Variables to activate 1-Tap transfers.
-              </Text>
-            ) : null}
-          </Card>
-        ) : null}
 
         {/* All Market Wallets via WalletConnect v2 */}
         <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>
