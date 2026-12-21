@@ -30,7 +30,6 @@ function compareSemver(a: string, b: string): number {
 export function UpdateModal() {
   const currentVersion = Constants.expoConfig?.version ?? '1.0.0';
   const [updateInfo, setUpdateInfo] = useState<VersionInfo | null>(null);
-  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState(0); // 0 to 100
@@ -126,18 +125,13 @@ export function UpdateModal() {
 
   if (!updateInfo) return null;
 
-  const forceUpdate = compareSemver(updateInfo.minVersion || '1.0.0', currentVersion) > 0;
-  const visible = forceUpdate || dismissedVersion !== updateInfo.latestVersion;
-
-  if (!visible) return null;
-
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType="fade"
       onRequestClose={() => {
-        if (!forceUpdate && !downloading) setDismissedVersion(updateInfo.latestVersion);
+        /* Mandatory update: cannot dismiss with back button */
       }}
     >
       <View style={s.backdrop}>
@@ -178,13 +172,7 @@ export function UpdateModal() {
             <>
               {error ? <Text style={s.errText}>{error}</Text> : null}
               <Button title={error ? 'Retry Update' : 'Update Now'} onPress={startInAppUpdate} />
-              {!forceUpdate ? (
-                <Pressable onPress={() => setDismissedVersion(updateInfo.latestVersion)} style={s.laterBtn}>
-                  <Text style={s.laterText}>Remind me later</Text>
-                </Pressable>
-              ) : (
-                <Text style={s.forceText}>This update is required to continue using CryptoPe safely.</Text>
-              )}
+              <Text style={s.forceText}>Please update CryptoPe to continue using the application.</Text>
             </>
           )}
         </View>
