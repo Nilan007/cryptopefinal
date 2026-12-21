@@ -300,7 +300,7 @@ export default function Home() {
           {/* Exact Screenshot 4 Top Bar: Avatar + Pill Search + Circular Icon Buttons */}
           <View style={s.topBar}>
             <Pressable onPress={() => router.push('/settings')} hitSlop={8}>
-              <ProfileAvatar avatarUrl={profile?.avatarUrl} gender={profile?.gender} size={38} />
+              <ProfileAvatar avatarUrl={profile?.avatarUrl} gender={profile?.gender} name={profile?.name} size={38} />
             </Pressable>
 
             <Pressable onPress={() => router.push('/contacts')} style={s.searchPill}>
@@ -419,9 +419,9 @@ export default function Home() {
           {/* Rich 2D Medallion Action Hub (Fits cleanly on all screen widths) */}
           <View style={s.actionHub}>
             <View style={s.actionPillRow}>
-              <ActionPill icon2d="send" label="Send" onPress={() => router.push('/contacts')} />
+              <ActionPill icon2d="send" label={t('pay')} onPress={() => router.push('/contacts')} />
               <ActionPill icon2d="exchange" label="Exchange" onPress={() => router.push('/swap')} />
-              <ActionPill icon2d="invest" label="Invest" onPress={() => router.push('/earn')} />
+              <ActionPill icon2d="invest" label={t('investment')} onPress={() => router.push('/investment')} />
             </View>
 
             <View style={s.subActionRow}>

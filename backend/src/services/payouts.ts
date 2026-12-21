@@ -39,6 +39,8 @@ export async function listPayoutMethods(userId: string): Promise<PayoutMethod[]>
   return rows.map(view);
 }
 
+export const UPI_ID_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
 export async function addPayoutMethod(
   userId: string,
   input: {
@@ -59,6 +61,9 @@ export async function addPayoutMethod(
 
   if (input.methodType === 'UPI' && !input.upiId?.trim() && !input.upiQrData?.trim()) {
     throw badRequest('INVALID_UPI', 'Enter a UPI ID or scan a UPI QR code');
+  }
+  if (input.methodType === 'UPI' && input.upiId?.trim() && !UPI_ID_REGEX.test(input.upiId.trim())) {
+    throw badRequest('INVALID_UPI_FORMAT', 'Enter a valid UPI ID (e.g. name@okaxis or mobile@ybl)');
   }
   if (input.methodType !== 'UPI' && !input.accountNumber?.trim() && !input.routingCode?.trim()) {
     throw badRequest('INVALID_BANK', 'Enter your bank account / IBAN details');

@@ -6,6 +6,7 @@ import { decryptField, encryptField, maskSecret } from '../lib/cryptoBox';
 import { one, q, tx } from '../lib/db';
 import { badRequest, conflict, notFound } from '../lib/errors';
 import { isAdminPhone } from '../lib/fiat';
+import { listPayoutMethods } from './payouts';
 
 const emailHash = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
 
@@ -32,6 +33,8 @@ export async function getProfile(userId: string) {
   if (!u) throw notFound('User not found');
   const email = decryptField(u.email_enc);
   const idProofNum = decryptField(u.id_proof_number_enc);
+  const payoutMethods = await listPayoutMethods(userId).catch(() => []);
+  const defaultPayout = payoutMethods.find((p) => p.isDefault) ?? payoutMethods[0] ?? null;
   return {
     id: u.id,
     phone: u.phone,
@@ -50,6 +53,8 @@ export async function getProfile(userId: string) {
     hasPin: u.has_pin,
     onboardingCompleted: Boolean(u.onboarding_completed),
     onboardingStep: Number(u.onboarding_step ?? 1),
+    defaultPayout,
+    payoutMethods,
     isAdmin: isAdminPhone(u.phone),
     createdAt: u.created_at,
   };

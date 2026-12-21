@@ -448,11 +448,30 @@ export async function disconnectWalletConnect(): Promise<void> {
   });
 }
 
-async function openWalletAppForApproval(provider: WalletProviderId) {
+async function openWalletAppForApproval(provider: WalletProviderId, session?: SessionTypes.Struct | null) {
+  const candidates: string[] = [];
+  const nativeRedirect = session?.peer?.metadata?.redirect?.native;
+  const universalRedirect = session?.peer?.metadata?.redirect?.universal;
+  if (nativeRedirect) candidates.push(nativeRedirect);
+
   const app = WALLET_APPS.find((w) => w.id === provider);
-  if (!app || app.id === 'any') return;
-  const ok = await Linking.canOpenURL(app.scheme).catch(() => false);
-  if (ok) Linking.openURL(app.scheme).catch(() => undefined);
+  if (app && app.id !== 'any') {
+    if (provider === 'binance') {
+      candidates.push('bnc://app.binance.com/cedefi', 'bnc://');
+    } else {
+      candidates.push(app.scheme);
+    }
+  }
+  if (universalRedirect) candidates.push(universalRedirect);
+
+  for (const url of candidates) {
+    try {
+      await Linking.openURL(url);
+      return;
+    } catch {
+      // try next candidate
+    }
+  }
 }
 
 export async function requestWalletApproval(
@@ -460,6 +479,7 @@ export async function requestWalletApproval(
   preferredProvider?: string,
 ): Promise<{ mode: 'walletconnect' | 'deeplink'; txHash?: string }> {
   const provider = ((preferredProvider as WalletProviderId) || (await getSavedWalletProvider())) as WalletProviderId;
+  const app = WALLET_APPS.find((w) => w.id === provider) ?? WALLET_APPS[0];
 
   // On Web browsers, approve EVM transactions directly via injected wallet extension (MetaMask / Trust / OKX)
   if (Platform.OS === 'web' && typeof window !== 'undefined' && req.kind === 'evm') {
@@ -480,64 +500,77 @@ export async function requestWalletApproval(
 
   if (req.kind === 'bitcoin') {
     const canBtc = await Linking.canOpenURL(req.deepLinks.bitcoin).catch(() => false);
-    await Linking.openURL(canBtc ? req.deepLinks.bitcoin : req.deepLinks.trust);
-    return { mode: 'deeplink' };
-  }
-
-  const session = await getActiveSession();
-  if (session && hasWalletConnectProjectId()) {
-    const client = await getSignClient();
-
-    if (req.kind === 'evm' && session.namespaces.eip155) {
-      const promise = client.request<string>({
-        topic: session.topic,
-        chainId: req.caip2,
-        request: { method: 'eth_sendTransaction', params: [req.tx] },
-      });
-      await openWalletAppForApproval(provider);
-      const txHash = await promise;
-      return { mode: 'walletconnect', txHash };
+    if (canBtc) {
+      await Linking.openURL(req.deepLinks.bitcoin);
+      return { mode: 'deeplink' };
     }
-
-    if (req.kind === 'solana' && session.namespaces.solana) {
-      const promise = client.request<{ signature?: string } | string>({
-        topic: session.topic,
-        chainId: req.caip2,
-        request: { method: 'solana_signAndSendTransaction', params: { transaction: req.transaction } },
-      });
-      await openWalletAppForApproval(provider);
-      const res = await promise;
-      const txHash = typeof res === 'string' ? res : res?.signature;
-      return { mode: 'walletconnect', txHash };
-    }
-
-    if (req.kind === 'tron' && session.namespaces.tron && req.unsignedTx) {
-      const promise = client.request<{ txID?: string; result?: { txID?: string } }>({
-        topic: session.topic,
-        chainId: req.caip2,
-        request: { method: 'tron_signTransaction', params: { address: req.from, transaction: { transaction: req.unsignedTx } } },
-      });
-      await openWalletAppForApproval(provider);
-      const res = await promise;
-      const txHash = res?.txID ?? res?.result?.txID;
-      return { mode: 'walletconnect', txHash };
-    }
+    throw new Error('No Bitcoin wallet app installed to sign this BTC transaction.');
   }
 
-  if (req.kind === 'evm') {
-    const url = provider === 'metamask' ? req.deepLinks.metamask : req.deepLinks.trust;
-    await Linking.openURL(url);
-    return { mode: 'deeplink' };
-  }
-  if (req.kind === 'solana') {
-    const url = provider === 'phantom' ? req.deepLinks.phantom : req.deepLinks.trust;
-    await Linking.openURL(url);
-    return { mode: 'deeplink' };
-  }
-  if (req.kind === 'tron') {
-    await Linking.openURL(req.deepLinks.trust);
-    return { mode: 'deeplink' };
+  if (!hasWalletConnectProjectId()) {
+    throw new Error('WalletConnect is not configured. Please update the app.');
   }
 
-  throw new Error('No connected wallet available for this network');
+  // Use existing persistent WalletConnect v2 session; if expired/missing, auto-connect to the user's linked wallet
+  let session = await getActiveSession();
+  const hasNeededNamespace = (s: SessionTypes.Struct | null) =>
+    Boolean(
+      s &&
+        ((req.kind === 'evm' && s.namespaces.eip155) ||
+          (req.kind === 'solana' && s.namespaces.solana) ||
+          (req.kind === 'tron' && s.namespaces.tron)),
+    );
+
+  if (!hasNeededNamespace(session)) {
+    await connectWallet(provider);
+    session = await getActiveSession();
+  }
+
+  if (!session || !hasNeededNamespace(session)) {
+    throw new Error(
+      `${app.name} session is not active for this network. Please reconnect ${app.name} in Wallets and try again.`,
+    );
+  }
+
+  const client = await getSignClient();
+
+  if (req.kind === 'evm' && session.namespaces.eip155) {
+    // Ensure we request on a chainId approved in the active session (default BSC eip155:56)
+    const approvedChains = session.namespaces.eip155.chains ?? [];
+    const targetChain = approvedChains.includes(req.caip2) ? req.caip2 : approvedChains[0] ?? req.caip2;
+    const promise = client.request<string>({
+      topic: session.topic,
+      chainId: targetChain,
+      request: { method: 'eth_sendTransaction', params: [req.tx] },
+    });
+    await openWalletAppForApproval(provider, session);
+    const txHash = await promise;
+    return { mode: 'walletconnect', txHash };
+  }
+
+  if (req.kind === 'solana' && session.namespaces.solana) {
+    const promise = client.request<{ signature?: string } | string>({
+      topic: session.topic,
+      chainId: req.caip2,
+      request: { method: 'solana_signAndSendTransaction', params: { transaction: req.transaction } },
+    });
+    await openWalletAppForApproval(provider, session);
+    const res = await promise;
+    const txHash = typeof res === 'string' ? res : res?.signature;
+    return { mode: 'walletconnect', txHash };
+  }
+
+  if (req.kind === 'tron' && session.namespaces.tron && req.unsignedTx) {
+    const promise = client.request<{ txID?: string; result?: { txID?: string } }>({
+      topic: session.topic,
+      chainId: req.caip2,
+      request: { method: 'tron_signTransaction', params: { address: req.from, transaction: { transaction: req.unsignedTx } } },
+    });
+    await openWalletAppForApproval(provider, session);
+    const res = await promise;
+    const txHash = res?.txID ?? res?.result?.txID;
+    return { mode: 'walletconnect', txHash };
+  }
+
+  throw new Error(`${app.name} did not approve this network. Please reconnect ${app.name} in Wallets.`);
 }

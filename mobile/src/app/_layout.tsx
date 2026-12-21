@@ -59,9 +59,13 @@ export default function RootLayout() {
                 <Stack.Screen name="chat" options={{ headerShown: false }} />
                 <Stack.Screen name="swap" options={{ headerShown: false }} />
                 <Stack.Screen name="earn" options={{ headerShown: false }} />
+                <Stack.Screen name="investment" options={{ headerShown: false }} />
+                <Stack.Screen name="gold" options={{ headerShown: false }} />
+                <Stack.Screen name="gold-wallet" options={{ headerShown: false }} />
                 <Stack.Screen name="news" options={{ headerShown: false }} />
                 <Stack.Screen name="bank-accounts" options={{ headerShown: false }} />
                 <Stack.Screen name="admin" options={{ headerShown: false }} />
+                <Stack.Screen name="admin-gold" options={{ headerShown: false }} />
                 <Stack.Screen name="wallets" options={{ title: 'Connect Wallets' }} />
                 <Stack.Screen name="scan" options={{ title: 'Scan & Pay' }} />
                 <Stack.Screen name="pay" options={{ title: 'Wallet Transfer' }} />

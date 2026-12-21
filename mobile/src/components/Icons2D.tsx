@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, ClipPath, Defs, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
-export type Icon2DName = 'send' | 'exchange' | 'invest' | 'bank' | 'qr' | 'ai' | 'wallets';
+export type Icon2DName = 'send' | 'exchange' | 'invest' | 'bank' | 'qr' | 'ai' | 'wallets' | 'gold';
 
 /**
  * 2D Flat-Design Circular Medallion Icons with diagonal long-shadow,
@@ -103,6 +103,20 @@ export function Icon2D({ name, size = 44 }: { name: Icon2DName; size?: number })
           <Rect x="35" y="29" width="14" height="9" rx="4" fill="#0F766E" />
           <Circle cx="40" cy="33.5" r="2.2" fill="#5EEAD4" />
           <Line x1="21" y1="39" x2="29" y2="39" stroke="#99F6E4" strokeWidth="2.5" strokeLinecap="round" />
+        </G>
+      ) : null}
+
+      {name === 'gold' ? (
+        <G clipPath={`url(#${clipId})`}>
+          <Circle cx="32" cy="32" r="30" fill="#D97706" />
+          <Polygon points="48,22 64,38 52,64 22,64 14,44" fill="#92400E" opacity="0.65" />
+          {/* Top gold bar */}
+          <Polygon points="24,20 40,20 44,29 20,29" fill="#FEF08A" />
+          <Polygon points="20,29 44,29 42,32 22,32" fill="#F59E0B" />
+          {/* Bottom left & right gold bars */}
+          <Polygon points="15,34 30,34 32,44 13,44" fill="#FDE047" />
+          <Polygon points="34,34 49,34 51,44 32,44" fill="#FEF08A" />
+          <Path d="M27 23 L37 23" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
         </G>
       ) : null}
     </Svg>

@@ -2,6 +2,12 @@ import { clearTokens, getTokens, saveTokens } from './storage';
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000').replace(/\/$/, '');
 
+export function resolveAvatarUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+  return `${API_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -101,6 +107,8 @@ export interface Profile {
   hasPin: boolean;
   onboardingCompleted?: boolean;
   onboardingStep?: number;
+  defaultPayout?: PayoutMethod | null;
+  payoutMethods?: PayoutMethod[];
   isAdmin?: boolean;
 }
 

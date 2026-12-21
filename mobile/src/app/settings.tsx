@@ -1,28 +1,115 @@
-import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Image, Linking, Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, ProfileAvatar, Screen } from '../components/ui';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { api, API_URL } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COUNTRIES, getCountry } from '../lib/countries';
-import { TOP_20_LANGUAGES, useT } from '../lib/i18n';
+import { useT } from '../lib/i18n';
 import { disableBiometricPin, enableBiometricPin, isBiometricEnabled } from '../lib/storage';
 
 export default function Settings() {
   const { profile, reloadProfile, logout } = useAuth();
-  const { lang, setLang } = useT();
+  const { lang, setLang, t } = useT();
 
   const [countryCode, setCountryCode] = useState(profile?.countryCode ?? 'IN');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(profile?.gender ?? 'male');
-  const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
   const [idProofNumber, setIdProofNumber] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [previewBase64, setPreviewBase64] = useState<string | null>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      reloadProfile().catch(() => undefined);
+    }, [reloadProfile]),
+  );
+
+  const pickPhoto = async (source: 'camera' | 'gallery') => {
+    setError(null);
+    try {
+      const perm =
+        source === 'camera'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError(`Please allow ${source} permission to upload a profile photo.`);
+        return;
+      }
+      const res =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.85 })
+          : await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              allowsEditing: true,
+              aspect: [1, 1],
+              quality: 0.85,
+            });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+
+      // Compress & resize to 512x512 JPEG (strips EXIF/GPS metadata on device too)
+      const manipulated = await ImageManipulator.manipulateAsync(
+        res.assets[0].uri,
+        [{ resize: { width: 512, height: 512 } }],
+        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!manipulated.base64) throw new Error('Could not read image data');
+      setPreviewUri(manipulated.uri);
+      setPreviewBase64(manipulated.base64);
+    } catch (e: any) {
+      setError(e?.message || 'Could not select photo');
+    }
+  };
+
+  const confirmUploadPhoto = async () => {
+    if (!previewBase64) return;
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      await api.post('/v1/me/avatar', { imageBase64: previewBase64 });
+      setPreviewUri(null);
+      setPreviewBase64(null);
+      await reloadProfile();
+      setProfileNotice('Profile photo updated!');
+    } catch (e: any) {
+      setError(e?.message || 'Photo upload failed');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const removePhoto = () => {
+    Alert.alert('Remove profile photo?', 'Your initials will be displayed instead.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          setUploadingPhoto(true);
+          try {
+            await api.delete('/v1/me/avatar');
+            await reloadProfile();
+            setProfileNotice('Profile photo removed.');
+          } catch (e: any) {
+            setError(e?.message || 'Could not remove photo');
+          } finally {
+            setUploadingPhoto(false);
+          }
+        },
+      },
+    ]);
+  };
 
   const checkAppUpdate = async () => {
     setCheckingUpdate(true);
@@ -59,7 +146,6 @@ export default function Settings() {
   useEffect(() => {
     if (profile?.countryCode) setCountryCode(profile.countryCode);
     if (profile?.gender) setGender(profile.gender);
-    if (profile?.avatarUrl !== undefined) setAvatarUrl(profile.avatarUrl ?? '');
     if (profile?.email !== undefined) setEmail(profile.email ?? '');
     if (profile?.language) setLang(profile.language);
   }, [profile, setLang]);
@@ -78,7 +164,6 @@ export default function Settings() {
     try {
       await api.patch('/v1/me', {
         gender,
-        avatarUrl: avatarUrl.trim() || null,
         countryCode: selectedCountry.code,
         currencyCode: selectedCountry.currencyCode,
         email: email.trim(),
@@ -127,10 +212,10 @@ export default function Settings() {
 
   return (
     <Screen>
-      {/* Profile, 2D Animated Avatar, Country, Email & Encrypted ID Proof */}
+      {/* Profile, Photo Upload (Camera/Gallery/Crop/Replace/Remove), Country, Email & Encrypted ID Proof */}
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-          <ProfileAvatar avatarUrl={avatarUrl || null} gender={gender} size={60} />
+          <ProfileAvatar avatarUrl={profile?.avatarUrl} gender={gender} name={profile?.name} size={64} />
           <View style={{ marginLeft: 14, flex: 1 }}>
             <Text style={{ fontSize: 18, fontWeight: '900', color: C.text }}>
               {selectedCountry.flag} {profile?.name}
@@ -142,20 +227,73 @@ export default function Settings() {
           </View>
         </View>
 
-        <Text style={{ fontWeight: '700', color: C.muted, fontSize: 12, marginBottom: 8 }}>2D Animated Avatar (Gender)</Text>
-        <View style={{ flexDirection: 'row', marginBottom: 10 }}>
-          <Chip label="Male Avatar" active={gender === 'male'} onPress={() => setGender('male')} />
-          <Chip label="Female Avatar" active={gender === 'female'} onPress={() => setGender('female')} />
+        {/* Photo Upload Controls (No manual URL input) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+          <Pressable
+            onPress={() => pickPhoto('camera')}
+            disabled={uploadingPhoto}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: C.primaryLight,
+              borderWidth: 1,
+              borderColor: C.border,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 999,
+              gap: 6,
+            }}
+          >
+            <Ionicons name="camera-outline" size={16} color={C.primary} />
+            <Text style={{ color: C.text, fontWeight: '700', fontSize: 12 }}>Camera</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => pickPhoto('gallery')}
+            disabled={uploadingPhoto}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: C.primaryLight,
+              borderWidth: 1,
+              borderColor: C.border,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: 999,
+              gap: 6,
+            }}
+          >
+            <Ionicons name="images-outline" size={16} color={C.primary} />
+            <Text style={{ color: C.text, fontWeight: '700', fontSize: 12 }}>
+              {profile?.avatarUrl ? t('replacePhoto') : t('uploadPhoto')}
+            </Text>
+          </Pressable>
+          {profile?.avatarUrl ? (
+            <Pressable
+              onPress={removePhoto}
+              disabled={uploadingPhoto}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                borderWidth: 1,
+                borderColor: 'rgba(239, 68, 68, 0.35)',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 999,
+                gap: 6,
+              }}
+            >
+              <Ionicons name="trash-outline" size={15} color={C.danger} />
+              <Text style={{ color: C.danger, fontWeight: '700', fontSize: 12 }}>{t('removePhoto')}</Text>
+            </Pressable>
+          ) : null}
         </View>
 
-        <Field
-          label="Custom Profile Photo URL (optional)"
-          value={avatarUrl}
-          onChangeText={setAvatarUrl}
-          placeholder="https://... (leave empty for 2D animated avatar)"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        <Text style={{ fontWeight: '700', color: C.muted, fontSize: 12, marginBottom: 8 }}>Gender</Text>
+        <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+          <Chip label="Male" active={gender === 'male'} onPress={() => setGender('male')} />
+          <Chip label="Female" active={gender === 'female'} onPress={() => setGender('female')} />
+        </View>
 
         <Text style={{ fontWeight: '700', color: C.muted, fontSize: 12, marginBottom: 8 }}>
           Country (Sets Local Currency, Flag & ID Proof Format)
@@ -209,18 +347,67 @@ export default function Settings() {
         <Button title="Save Encrypted Profile" onPress={saveProfileDetails} loading={savingProfile} />
       </Card>
 
-      {/* Multi-Language Selector (Top 20 Languages) */}
+      {/* Live Synced UPI & Bank Details (Single Source of Truth from Bank section) */}
       <Card>
-        <Text style={{ fontWeight: '900', color: C.text, fontSize: 15, marginBottom: 4 }}>🌐 App Language (Top 20 Languages)</Text>
-        <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
-          Switch CryptoPe immediately to English, Tamil, Arabic, Hindi, German, French & 14 more languages.
-        </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {TOP_20_LANGUAGES.map((l) => (
-            <Chip key={l.code} label={`${l.native}`} active={lang === l.code} onPress={() => changeLanguage(l.code)} />
-          ))}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <Text style={{ fontWeight: '800', color: C.text, fontSize: 15 }}>{t('syncedUpiBank')}</Text>
+          <Pressable onPress={() => router.push('/bank-accounts')}>
+            <Text style={{ color: C.primary, fontWeight: '800', fontSize: 12 }}>Edit →</Text>
+          </Pressable>
         </View>
+        {profile?.defaultPayout ? (
+          <View style={{ backgroundColor: C.navyCard, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: C.border, marginBottom: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>
+              {profile.defaultPayout.methodType === 'UPI'
+                ? `UPI: ${profile.defaultPayout.upiId || 'UPI QR Saved'}`
+                : `${profile.defaultPayout.bankName || 'Bank'} · ${profile.defaultPayout.accountNumber || ''}`}
+            </Text>
+            <Text style={{ color: C.muted, fontSize: 12, marginTop: 3 }}>
+              {profile.defaultPayout.accountHolder} · {profile.defaultPayout.countryCode} ({profile.defaultPayout.currencyCode})
+              {(profile.payoutMethods?.length ?? 0) > 1 ? ` · +${(profile.payoutMethods?.length ?? 1) - 1} more` : ''}
+            </Text>
+          </View>
+        ) : (
+          <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
+            No UPI or bank account saved yet. Save one in Bank & UPI and it syncs here automatically.
+          </Text>
+        )}
+        <Button title={t('manageInBank')} variant="secondary" onPress={() => router.push('/bank-accounts')} />
       </Card>
+
+      {/* Searchable App Language Dropdown (Native Names + Arabic RTL) */}
+      <Card>
+        <Text style={{ fontWeight: '900', color: C.text, fontSize: 15, marginBottom: 4 }}>{t('appLanguage')}</Text>
+        <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
+          English, தமிழ், हिन्दी, తెలుగు, മലയാളം, ಕನ್ನಡ, العربية (RTL), Español, Français & more.
+        </Text>
+        <LanguagePicker value={lang} onSelect={changeLanguage} />
+      </Card>
+
+      {/* Photo Preview & Confirm Modal */}
+      <Modal visible={Boolean(previewUri)} transparent animationType="fade" onRequestClose={() => setPreviewUri(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(6, 5, 11, 0.86)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <Card style={{ width: '100%', maxWidth: 340, alignItems: 'center', padding: 20 }}>
+            <Text style={{ color: C.text, fontSize: 17, fontWeight: '800', marginBottom: 14 }}>Preview Profile Photo</Text>
+            {previewUri ? (
+              <Image
+                source={{ uri: previewUri }}
+                style={{ width: 160, height: 160, borderRadius: 80, borderWidth: 2, borderColor: C.primary, marginBottom: 18 }}
+              />
+            ) : null}
+            <Button title="Save Photo" onPress={confirmUploadPhoto} loading={uploadingPhoto} style={{ width: '100%', marginBottom: 10 }} />
+            <Button
+              title="Cancel"
+              variant="secondary"
+              onPress={() => {
+                setPreviewUri(null);
+                setPreviewBase64(null);
+              }}
+              style={{ width: '100%' }}
+            />
+          </Card>
+        </View>
+      </Modal>
 
       {profile?.isAdmin ? (
         <Card style={{ backgroundColor: '#071033', borderColor: '#0284C7' }}>

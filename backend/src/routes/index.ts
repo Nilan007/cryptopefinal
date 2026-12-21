@@ -8,7 +8,10 @@ import { getMarketTicker } from '../lib/prices';
 import { one } from '../lib/db';
 import * as appVersion from '../services/appVersion';
 import * as auth from '../services/auth';
+import * as avatar from '../services/avatar';
 import * as earn from '../services/earn';
+import * as gold from '../services/gold';
+import * as goldAdmin from '../services/goldAdmin';
 import * as news from '../services/news';
 import * as payments from '../services/payments';
 import * as payouts from '../services/payouts';
@@ -42,6 +45,13 @@ async function requireAdmin(req: FastifyRequest) {
 export async function registerRoutes(app: FastifyInstance) {
   app.get('/health', async () => ({ ok: true, mode: 'non-custodial' }));
   app.get('/v1/app/version', async () => appVersion.getLatestAppVersion());
+  app.get('/v1/users/:id/avatar', async (req, reply) => {
+    const params = z.object({ id: z.string().uuid() }).parse(req.params);
+    const img = await avatar.getUserAvatarBinary(params.id);
+    reply.header('Content-Type', img.mime);
+    reply.header('Cache-Control', 'public, max-age=3600');
+    return reply.send(img.buffer);
+  });
 
   // ------------ Auth (public) ------------
   app.post(
@@ -322,7 +332,21 @@ export async function registerRoutes(app: FastifyInstance) {
       return groqSummarize(`Give a 1-sentence crisp crypto market update for an Indian crypto payments user based on: ${topLine}`, fallback);
     });
 
-    // Country-Based Bank Accounts, UPI ID & UPI QR
+    // Profile photo upload (verified magic bytes, max 5 MB, EXIF/GPS stripped)
+    r.post('/v1/me/avatar', { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
+      const body = z.object({ imageBase64: z.string().min(20) }).parse(req.body);
+      const res = await avatar.saveUserAvatar(uid(req), body.imageBase64);
+      await audit(uid(req), 'avatar.upload', req.ip, { mime: res.mime, bytes: res.bytes });
+      return users.getProfile(uid(req));
+    });
+
+    r.delete('/v1/me/avatar', async (req) => {
+      await avatar.removeUserAvatar(uid(req));
+      await audit(uid(req), 'avatar.remove', req.ip);
+      return users.getProfile(uid(req));
+    });
+
+    // Country-Based Bank Accounts, UPI ID & UPI QR (Single source of truth for Profile + Swap)
     r.get('/v1/payout-methods', async (req) => ({ items: await payouts.listPayoutMethods(uid(req)) }));
 
     r.post('/v1/payout-methods', async (req, reply: FastifyReply) => {
@@ -338,9 +362,17 @@ export async function registerRoutes(app: FastifyInstance) {
           accountNumber: z.string().max(60).optional(),
           routingCode: z.string().max(60).optional(),
           isDefault: z.boolean().optional(),
+          pin: z.string().optional(),
         })
         .parse(req.body);
+      // Require existing PIN when user has one set before changing/adding UPI or Bank details
+      const uPin = await one<{ has_pin: boolean }>('SELECT (pin_hash IS NOT NULL) AS has_pin FROM users WHERE id = $1', [uid(req)]);
+      if (uPin?.has_pin) {
+        if (!b.pin) throw forbidden('PIN_REQUIRED', 'Enter your 6-digit PIN to save UPI or bank details.');
+        await auth.verifyPin(uid(req), b.pin);
+      }
       const item = await payouts.addPayoutMethod(uid(req), b);
+      await audit(uid(req), 'payout.add', req.ip, { methodType: b.methodType });
       reply.code(201);
       return item;
     });
@@ -393,6 +425,70 @@ export async function registerRoutes(app: FastifyInstance) {
 
     r.get('/v1/swaps', async (req) => swaps.listMySwaps(uid(req)));
 
+    // ============ Investment > Gold (User Side, behind Admin On/Off switch) ============
+    r.get('/v1/gold/overview', async (req) => {
+      const query = z.object({ country: z.string().max(4).optional() }).parse(req.query);
+      return gold.getLiveGoldOverview(uid(req), query.country);
+    });
+
+    r.post('/v1/gold/terms/accept', async (req) => gold.acceptGoldTerms(uid(req)));
+
+    r.post('/v1/gold/quote', async (req) => {
+      const b = z
+        .object({
+          countryCode: z.string().max(4).optional(),
+          coin: z.enum(['BNB', 'USDT']),
+          network: z.enum(['BSC', 'TRON']),
+          localAmount: z.coerce.number().positive().optional(),
+          milligrams: z.coerce.number().positive().optional(),
+        })
+        .parse(req.body);
+      return gold.createGoldQuote(uid(req), b);
+    });
+
+    r.post('/v1/gold/deposits', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply: FastifyReply) => {
+      const b = z
+        .object({
+          quoteId: z.string().uuid(),
+          txHash: z.string().min(16).max(160),
+          sendingAddress: z.string().min(16).max(120),
+          payoutAddress: z.string().min(16).max(120),
+          screenshotBase64: z.string().optional(),
+          idempotencyKey: z.string().max(80).optional(),
+        })
+        .parse(req.body);
+      const res = await gold.submitGoldDeposit(uid(req), b);
+      reply.code(201);
+      return res;
+    });
+
+    r.post('/v1/gold/deposits/:id/accept-recalc', async (req) => {
+      const params = z.object({ id: z.string().uuid() }).parse(req.params);
+      const body = z.object({ accept: z.boolean() }).parse(req.body);
+      return gold.acceptRecalculatedDeposit(uid(req), params.id, body.accept);
+    });
+
+    r.get('/v1/gold/wallet', async (req) => gold.getGoldWallet(uid(req)));
+
+    r.post('/v1/gold/redeem', async (req, reply: FastifyReply) => {
+      const b = z
+        .object({
+          lotId: z.string().uuid(),
+          milligrams: z.coerce.number().positive(),
+          pin: z.string().optional(),
+          idempotencyKey: z.string().max(80).optional(),
+        })
+        .parse(req.body);
+      const res = await gold.requestGoldRedemption(uid(req), b);
+      reply.code(201);
+      return res;
+    });
+
+    r.post('/v1/gold/payout-address', async (req) => {
+      const b = z.object({ newAddress: z.string().min(20).max(120), pin: z.string().optional() }).parse(req.body);
+      return gold.requestPayoutAddressChange(uid(req), b.newAddress, b.pin);
+    });
+
     // ============ Admin Panel (Strictly restricted to ADMIN_PHONES: 7502774016) ============
     r.register(async (admin) => {
       admin.addHook('preHandler', requireAdmin);
@@ -425,6 +521,69 @@ export async function registerRoutes(app: FastifyInstance) {
         const res = await swaps.reviewSwapAdmin(uid(req), params.id, body.decision, body.adminNote);
         await audit(uid(req), 'admin.swap.review', req.ip, { swapId: params.id, decision: body.decision });
         return res;
+      });
+
+      // ---- Admin Panel > Gold ----
+      admin.get('/v1/admin/gold/dashboard', async () => goldAdmin.getGoldAdminDashboard());
+
+      admin.get('/v1/admin/gold/deposits', async (req) => {
+        const query = z.object({ status: z.string().optional() }).parse(req.query);
+        return goldAdmin.listGoldDepositsAdmin(query.status);
+      });
+
+      admin.post('/v1/admin/gold/deposits/:id/verify', async (req) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        return goldAdmin.verifyGoldDepositOnChain(uid(req), params.id, req.ip);
+      });
+
+      admin.post('/v1/admin/gold/deposits/:id/review', async (req) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        const body = z
+          .object({ decision: z.enum(['APPROVED', 'REJECTED']), reason: z.string().max(240).optional() })
+          .parse(req.body);
+        return goldAdmin.reviewGoldDepositAdmin(uid(req), params.id, body.decision, body.reason, req.ip);
+      });
+
+      admin.get('/v1/admin/gold/redemptions', async (req) => {
+        const query = z.object({ status: z.string().optional() }).parse(req.query);
+        return goldAdmin.listGoldRedemptionsAdmin(query.status);
+      });
+
+      admin.post('/v1/admin/gold/redemptions/:id/review', async (req) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        const body = z
+          .object({
+            decision: z.enum(['APPROVED', 'PAID', 'REJECTED']),
+            reason: z.string().max(240).optional(),
+            payoutTxHash: z.string().max(160).optional(),
+          })
+          .parse(req.body);
+        return goldAdmin.reviewGoldRedemptionAdmin(uid(req), params.id, body.decision, body, req.ip);
+      });
+
+      admin.patch('/v1/admin/gold/settings', async (req) => {
+        const body = z
+          .object({
+            enabled: z.boolean().optional(),
+            buyingPaused: z.boolean().optional(),
+            physicalGoldHeldGrams: z.coerce.number().min(0).optional(),
+            defaultBuyMarginBps: z.coerce.number().int().min(0).max(2000).optional(),
+            defaultSellMarginBps: z.coerce.number().int().min(0).max(2000).optional(),
+            defaultTaxBps: z.coerce.number().int().min(0).max(3000).optional(),
+            redeemFeeBps: z.coerce.number().int().min(0).max(1000).optional(),
+            minBuyInr: z.coerce.number().min(10).optional(),
+            maxBuyInr: z.coerce.number().min(100).optional(),
+            quoteTtlSeconds: z.coerce.number().int().min(60).max(3600).optional(),
+          })
+          .parse(req.body);
+        return goldAdmin.updateGoldSettingsAdmin(uid(req), body, req.ip);
+      });
+
+      admin.get('/v1/admin/gold/export.csv', async (_req, reply) => {
+        const csv = await goldAdmin.exportGoldLedgerCsv();
+        reply.header('Content-Type', 'text/csv; charset=utf-8');
+        reply.header('Content-Disposition', 'attachment; filename="cryptope-gold-ledger.csv"');
+        return reply.send(csv);
       });
     });
 

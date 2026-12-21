@@ -21,6 +21,7 @@ import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } f
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useT } from '../lib/i18n';
+import { resolveAvatarUrl } from '../lib/api';
 
 export const CP_LOGO = require('../../assets/cp-logo.jpg');
 
@@ -387,14 +388,21 @@ export function AssetIcon({ asset, size = 40, logo }: { asset: string; size?: nu
 export function ProfileAvatar({
   avatarUrl,
   gender = 'male',
+  name,
   size = 40,
 }: {
   avatarUrl?: string | null;
   gender?: 'male' | 'female' | 'other';
+  name?: string | null;
   size?: number;
 }) {
   const [err, setErr] = useState(false);
   const floatAnim = useRef(new Animated.Value(0)).current;
+  const resolved = resolveAvatarUrl(avatarUrl);
+
+  useEffect(() => {
+    setErr(false);
+  }, [resolved]);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -407,10 +415,10 @@ export function ProfileAvatar({
     return () => loop.stop();
   }, [floatAnim]);
 
-  if (avatarUrl && !err) {
+  if (resolved && !err) {
     return (
       <Image
-        source={{ uri: avatarUrl }}
+        source={{ uri: resolved }}
         onError={() => setErr(true)}
         style={{
           width: size,
@@ -420,6 +428,28 @@ export function ProfileAvatar({
           borderColor: C.cyanGlow,
         }}
       />
+    );
+  }
+
+  // Show user initials cleanly when name is provided and no photo is uploaded
+  if (name && name.trim().length > 0) {
+    const parts = name.trim().split(/\s+/);
+    const initials = (parts.length >= 2 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2)).toUpperCase();
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: C.indigoLight,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1.5,
+          borderColor: C.cyanGlow,
+        }}
+      >
+        <Text style={{ color: C.text, fontWeight: '900', fontSize: Math.round(size * 0.36) }}>{initials}</Text>
+      </View>
     );
   }
 

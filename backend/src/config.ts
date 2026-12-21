@@ -108,6 +108,11 @@ const schema = z.object({
   APP_MIN_VERSION: z.string().default('1.0.0'),
   APP_APK_URL: z.string().default(''),
   APP_RELEASE_NOTES: z.string().default('Latest improvements, security upgrades, and bug fixes.'),
+
+  // ---- Licensed Gold Price API (Server-side only; buying pauses if missing/stale) ----
+  GOLD_API_KEY: z.string().default(''),
+  GOLD_API_URL: z.string().default('https://www.goldapi.io/api/XAU/USD'),
+  BSCSCAN_API_KEY: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);

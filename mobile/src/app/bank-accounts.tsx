@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
 import { api, PayoutMethod } from '../lib/api';
+import { useAuth } from '../lib/auth';
+
+const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
 
 interface CountrySpec {
   code: string;
@@ -32,6 +35,7 @@ const COUNTRIES: CountrySpec[] = [
 ];
 
 export default function BankAccounts() {
+  const { profile, reloadProfile } = useAuth();
   const [items, setItems] = useState<PayoutMethod[]>([]);
   const [country, setCountry] = useState<CountrySpec>(COUNTRIES[0]);
   const [methodType, setMethodType] = useState<'UPI' | 'BANK'>('UPI');
@@ -41,6 +45,7 @@ export default function BankAccounts() {
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [routingCode, setRoutingCode] = useState('');
+  const [pin, setPin] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -59,20 +64,29 @@ export default function BankAccounts() {
   const onSave = async () => {
     setError(null);
     setNotice(null);
+    const activeMethod = country.supportsUpi ? methodType : 'BANK';
+    if (activeMethod === 'UPI' && upiId.trim() && !UPI_REGEX.test(upiId.trim())) {
+      setError('Enter a valid UPI ID (e.g. name@okaxis or mobile@ybl)');
+      return;
+    }
+    if (profile?.hasPin && pin.length !== 6) {
+      setError('Enter your 6-digit PIN to confirm UPI / Bank changes.');
+      return;
+    }
     setSaving(true);
     try {
-      const activeMethod = country.supportsUpi ? methodType : 'BANK';
       await api.post('/v1/payout-methods', {
         countryCode: country.code,
         currencyCode: country.currency,
         methodType: activeMethod,
         accountHolder: holder,
-        upiId: activeMethod === 'UPI' ? upiId : undefined,
+        upiId: activeMethod === 'UPI' ? upiId.trim() : undefined,
         upiQrData: activeMethod === 'UPI' ? upiQr : undefined,
         bankName: activeMethod === 'BANK' ? bankName : undefined,
         accountNumber: activeMethod === 'BANK' ? accountNumber : undefined,
         routingCode: activeMethod === 'BANK' ? routingCode : undefined,
         isDefault: items.length === 0,
+        ...(profile?.hasPin ? { pin } : {}),
       });
       setHolder('');
       setUpiId('');
@@ -80,8 +94,9 @@ export default function BankAccounts() {
       setBankName('');
       setAccountNumber('');
       setRoutingCode('');
-      setNotice(`Saved ${country.name} ${activeMethod} payout account!`);
-      await load();
+      setPin('');
+      setNotice(`Saved ${country.name} ${activeMethod} account — synced to Profile automatically!`);
+      await Promise.all([load(), reloadProfile()]);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -97,7 +112,7 @@ export default function BankAccounts() {
         style: 'destructive',
         onPress: async () => {
           await api.delete(`/v1/payout-methods/${item.id}`);
-          await load();
+          await Promise.all([load(), reloadProfile()]);
         },
       },
     ]);
@@ -198,7 +213,24 @@ export default function BankAccounts() {
             </>
           )}
 
-          <Button title={`Save ${country.flag} ${country.name} Payout Account`} onPress={onSave} loading={saving} disabled={holder.trim().length < 2} />
+          {profile?.hasPin ? (
+            <Field
+              label="6-digit Security PIN (required to save UPI/Bank)"
+              value={pin}
+              onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              placeholder="••••••"
+            />
+          ) : null}
+
+          <Button
+            title={`Save ${country.flag} ${country.name} Payout Account`}
+            onPress={onSave}
+            loading={saving}
+            disabled={holder.trim().length < 2 || (Boolean(profile?.hasPin) && pin.length !== 6)}
+          />
         </Card>
       </Screen>
     </View>

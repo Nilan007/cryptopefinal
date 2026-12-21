@@ -156,6 +156,33 @@ export default function AdminPanel() {
           />
         </View>
 
+        {/* Gold Admin Control Entry */}
+        <Pressable
+          onPress={() => router.push('/admin-gold')}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: 'rgba(217, 119, 6, 0.16)',
+            borderWidth: 1,
+            borderColor: 'rgba(251, 191, 36, 0.4)',
+            borderRadius: 14,
+            padding: 14,
+            marginBottom: 14,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <Ionicons name="sparkles" size={22} color="#FDE047" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }}>24K Gold Management</Text>
+              <Text style={{ color: '#FDE68A', fontSize: 11, marginTop: 2 }}>
+                Master On/Off Switch · Reserves · Deposits · Redemptions · CSV
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#FDE047" />
+        </Pressable>
+
         {/* Section Tabs */}
         <View style={s.tabBar}>
           {(
