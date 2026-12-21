@@ -6,7 +6,7 @@ import { ZodError } from 'zod';
 import { config } from './config';
 import { AppError } from './lib/errors';
 import { logger } from './lib/logger';
-import { redis } from './lib/redis';
+import { isRedisReady, rawRedisClient } from './lib/redis';
 import { registerRoutes } from './routes';
 import { adapters } from './chains';
 
@@ -15,7 +15,13 @@ export async function buildServer() {
 
   await app.register(helmet);
   await app.register(cors, { origin: false }); // mobile app only; enable origins if you add a web client
-  await app.register(rateLimit, { global: true, max: 300, timeWindow: '1 minute', redis });
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: '1 minute',
+    skipOnError: true,
+    ...(isRedisReady() && rawRedisClient ? { redis: rawRedisClient } : {}),
+  });
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof AppError) return reply.code(err.status).send({ error: err.code, message: err.message });
