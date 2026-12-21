@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Button, C, Card, Chip, ErrorText, Field, ProfileAvatar, Screen } from '../components/ui';
@@ -20,6 +21,33 @@ export default function Settings() {
   const [idProofNumber, setIdProofNumber] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+
+  const checkAppUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateMsg(null);
+    try {
+      const cur = Constants.expoConfig?.version ?? '1.0.0';
+      const info = await api.get<{ latestVersion: string; releaseNotes: string; downloadUrl: string }>('/v1/app/version');
+      if (info.latestVersion && info.latestVersion !== cur) {
+        Alert.alert(
+          `Update Available (v${info.latestVersion})`,
+          info.releaseNotes || 'A new version of CryptoPe is ready.',
+          [
+            { text: 'Later', style: 'cancel' },
+            { text: 'Update Now', onPress: () => Linking.openURL(info.downloadUrl).catch(() => undefined) },
+          ],
+        );
+      } else {
+        setUpdateMsg(`CryptoPe v${cur} is up to date ✓`);
+      }
+    } catch {
+      setUpdateMsg('Could not check updates right now.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const [bio, setBio] = useState(false);
   const [bioAvailable, setBioAvailable] = useState(false);
@@ -210,6 +238,15 @@ export default function Settings() {
           Add country-specific bank details, IBAN, UPI ID, or UPI QR for receiving swap payouts.
         </Text>
         <Button title="Manage Bank & UPI Accounts" variant="secondary" onPress={() => router.push('/bank-accounts')} />
+      </Card>
+
+      <Card>
+        <Text style={{ fontWeight: '800', color: C.text, fontSize: 15 }}>App Updates (v{Constants.expoConfig?.version ?? '1.0.0'})</Text>
+        <Text style={{ color: C.muted, fontSize: 12, marginTop: 4, marginBottom: 12 }}>
+          CryptoPe checks automatically for new updates on launch. Tap below to check now.
+        </Text>
+        {updateMsg ? <Text style={{ color: C.success, fontWeight: '700', fontSize: 12, marginBottom: 10 }}>{updateMsg}</Text> : null}
+        <Button title="Check for Updates" variant="secondary" onPress={checkAppUpdate} loading={checkingUpdate} />
       </Card>
 
       <Card>

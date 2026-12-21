@@ -27,6 +27,7 @@ import {
   StatusBadge,
   WaveBackground,
 } from '../components/ui';
+import { Icon2D, Icon2DName } from '../components/Icons2D';
 import { api, Balances, TickerItem, Tx, WalletCard } from '../lib/api';
 import { countryFlag, getCountry } from '../lib/countries';
 import { txTitle } from '../lib/format';
@@ -70,21 +71,17 @@ const WALLET_THEME_GRADIENTS: Record<
 };
 
 function ActionPill({
-  icon,
+  icon2d,
   label,
-  tint,
   onPress,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon2d: Icon2DName;
   label: string;
-  tint: string;
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.actionPill, pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 }]}>
-      <View style={[s.actionIconBadge, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={14} color="#FFFFFF" />
-      </View>
+    <Pressable onPress={onPress} style={({ pressed }) => [s.actionCard, pressed && { transform: [{ scale: 0.96 }], opacity: 0.9 }]}>
+      <Icon2D name={icon2d} size={42} />
       <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={s.actionPillText}>
         {label}
       </Text>
@@ -307,8 +304,10 @@ export default function Home() {
             </Pressable>
 
             <Pressable onPress={() => router.push('/contacts')} style={s.searchPill}>
-              <Ionicons name="search" size={16} color="#A69EC2" />
-              <Text style={s.searchPlaceholder}>Search Pay ID or people</Text>
+              <Ionicons name="search" size={15} color="#A69EC2" />
+              <Text numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.1} style={s.searchPlaceholder}>
+                Search Pay ID...
+              </Text>
             </Pressable>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -417,38 +416,30 @@ export default function Home() {
             )}
           </View>
 
-          {/* Prominent Action Hub (Primary Pills + Vibrant Quick Tiles) */}
+          {/* Rich 2D Medallion Action Hub (Fits cleanly on all screen widths) */}
           <View style={s.actionHub}>
             <View style={s.actionPillRow}>
-              <ActionPill icon="paper-plane" label="Send" tint="#8B5CF6" onPress={() => router.push('/contacts')} />
-              <ActionPill icon="swap-horizontal" label="Exchange" tint="#0EA5E9" onPress={() => router.push('/swap')} />
-              <ActionPill icon="trending-up" label="Invest" tint="#10B981" onPress={() => router.push('/earn')} />
+              <ActionPill icon2d="send" label="Send" onPress={() => router.push('/contacts')} />
+              <ActionPill icon2d="exchange" label="Exchange" onPress={() => router.push('/swap')} />
+              <ActionPill icon2d="invest" label="Invest" onPress={() => router.push('/earn')} />
             </View>
 
             <View style={s.subActionRow}>
-              <Pressable onPress={() => router.push('/bank-accounts')} style={s.subTile}>
-                <View style={[s.subTileIcon, { backgroundColor: 'rgba(99, 102, 241, 0.26)', borderColor: 'rgba(129, 140, 248, 0.5)' }]}>
-                  <Ionicons name="business" size={18} color="#A5B4FC" />
-                </View>
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>Bank/UPI</Text>
+              <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="bank" size={36} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/receive')} style={s.subTile}>
-                <View style={[s.subTileIcon, { backgroundColor: 'rgba(236, 72, 153, 0.24)', borderColor: 'rgba(244, 114, 182, 0.5)' }]}>
-                  <Ionicons name="qr-code" size={18} color="#F9A8D4" />
-                </View>
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>My QR</Text>
+              <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="qr" size={36} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/news')} style={s.subTile}>
-                <View style={[s.subTileIcon, { backgroundColor: 'rgba(245, 158, 11, 0.24)', borderColor: 'rgba(251, 191, 36, 0.5)' }]}>
-                  <Ionicons name="sparkles" size={18} color="#FDE68A" />
-                </View>
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>AI Pulse</Text>
+              <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="ai" size={36} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/wallets')} style={s.subTile}>
-                <View style={[s.subTileIcon, { backgroundColor: 'rgba(20, 184, 166, 0.24)', borderColor: 'rgba(45, 212, 191, 0.5)' }]}>
-                  <Ionicons name="wallet" size={18} color="#99F6E4" />
-                </View>
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}>{walletCards.length}/3 Wallets</Text>
+              <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="wallets" size={36} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
           </View>
@@ -617,17 +608,18 @@ const s = StyleSheet.create({
   },
   searchPill: {
     flex: 1,
+    minWidth: 0,
     height: 38,
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(167, 139, 250, 0.22)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 8,
+    paddingHorizontal: 12,
+    gap: 6,
   },
-  searchPlaceholder: { color: '#C4BDD9', fontSize: 13, fontWeight: '500' },
+  searchPlaceholder: { color: '#C4BDD9', fontSize: 13, fontWeight: '500', flex: 1 },
   circleIcon: {
     width: 38,
     height: 38,
@@ -711,31 +703,23 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  actionPill: {
+  actionCard: {
     flex: 1,
-    height: 46,
-    borderRadius: 999,
-    backgroundColor: 'rgba(36, 25, 72, 0.96)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(196, 181, 253, 0.42)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 12,
     paddingHorizontal: 6,
-    gap: 5,
-  },
-  actionIconBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    borderRadius: 18,
+    backgroundColor: 'rgba(36, 25, 72, 0.94)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(196, 181, 253, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
   },
-  actionPillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  actionPillText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800', textAlign: 'center' },
   subActionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: 12,
     gap: 8,
   },
   subTile: {
@@ -747,17 +731,9 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(14, 11, 28, 0.9)',
     borderWidth: 1,
     borderColor: 'rgba(139, 92, 246, 0.28)',
+    gap: 6,
   },
-  subTileIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  subTileText: { color: '#F3EEFF', fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  subTileText: { color: '#F3EEFF', fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   sectionLink: { color: '#9B95B5', fontSize: 13, fontWeight: '600' },

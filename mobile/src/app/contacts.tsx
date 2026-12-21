@@ -34,14 +34,18 @@ export default function Contacts() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
         <View style={s.header}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <View>
-              <Text style={s.title}>Send Money</Text>
-              <Text style={{ fontSize: 12, color: C.muted }}>Pick a CryptoPe user or search by Pay ID / phone</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.title} numberOfLines={1}>Send Money</Text>
+              <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={2}>
+                Pick a CryptoPe user or search by Pay ID / phone
+              </Text>
             </View>
-            <Pressable onPress={() => router.push('/pay')} style={s.newPayBtn}>
-              <Ionicons name="wallet-outline" size={16} color="#fff" />
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, marginLeft: 5 }}>Wallet Addr</Text>
+            <Pressable onPress={() => router.push('/pay')} style={[s.newPayBtn, { flexShrink: 0 }]}>
+              <Ionicons name="wallet-outline" size={15} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, marginLeft: 5 }} numberOfLines={1}>
+                Pay Addr
+              </Text>
             </Pressable>
           </View>
           <View style={s.searchBox}>
