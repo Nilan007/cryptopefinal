@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
@@ -16,10 +16,12 @@ export default function Confirm() {
   const [instantConfigured, setInstantConfigured] = useState(false);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
+  const [waitingWallet, setWaitingWallet] = useState(false);
   const [openedDeepLink, setOpenedDeepLink] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
   const [error, setError] = useState<string | null>(null);
   const idem = useRef(Crypto.randomUUID()).current;
+  const finishedRef = useRef(false);
   const walletSlotNum = p.walletSlot ? Number(p.walletSlot) : undefined;
 
   const body = {
@@ -116,23 +118,63 @@ export default function Confirm() {
     }
   };
 
+  // Auto-detect on-chain payment whenever waiting for external wallet (fixes Android background WebSocket drop!)
+  useEffect(() => {
+    if (!waitingWallet || !prep?.senderWallet?.address || finishedRef.current) return;
+    let active = true;
+    const checkOnChain = async () => {
+      if (!active || finishedRef.current) return;
+      try {
+        const res = await api.post<{ found: boolean; txHash?: string }>('/v1/pay/detect-onchain', {
+          asset: prep.quote.asset,
+          network: prep.quote.network,
+          fromAddress: prep.senderWallet!.address,
+          toAddress: prep.quote.recipient.address,
+          amount: prep.quote.amount,
+        });
+        if (res.found && res.txHash && active && !finishedRef.current) {
+          finishedRef.current = true;
+          setWaitingWallet(false);
+          await recordAndFinish(res.txHash);
+        }
+      } catch {
+        /* ignore transient poll error */
+      }
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') checkOnChain();
+    });
+    const timer = setInterval(checkOnChain, 3500);
+    return () => {
+      active = false;
+      sub.remove();
+      clearInterval(timer);
+    };
+  }, [waitingWallet, prep]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const approveInWallet = async () => {
     if (!prep) return;
     setBusy(true);
+    setWaitingWallet(true);
     setError(null);
     try {
       const res = await requestWalletApproval(prep.walletRequest, prep.senderWallet?.walletProvider);
+      if (finishedRef.current) return;
       if (res.mode === 'walletconnect' && res.txHash) {
+        finishedRef.current = true;
+        setWaitingWallet(false);
         await recordAndFinish(res.txHash);
         return;
       }
-      // Deep-link mode (e.g. BTC BIP-21 or Trust/MetaMask universal link): let user confirm after approving in wallet
+      setWaitingWallet(false);
       setOpenedDeepLink(true);
     } catch (e: any) {
+      if (finishedRef.current) return;
+      setWaitingWallet(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
       setError(e?.message || 'Wallet approval was cancelled or rejected');
     } finally {
-      setBusy(false);
+      if (!finishedRef.current) setBusy(false);
     }
   };
 

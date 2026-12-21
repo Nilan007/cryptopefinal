@@ -1,3 +1,4 @@
+import { ethers } from 'ethers';
 import { adapter, detectChains } from '../chains';
 import { buildUnsignedTransfer, UnsignedWalletRequest } from '../chains/unsigned';
 import { config } from '../config';
@@ -461,4 +462,102 @@ export function explorerUrl(chain: Chain, hash: string) {
     case 'TRON':
       return `https://tronscan.org/#/transaction/${hash}`;
   }
+}
+
+const ERC20_TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
+
+/**
+ * Automatically detects a recently broadcast on-chain payment (BSC USDT, BSC BNB, TRON USDT)
+ * when Android suspends the WalletConnect WebSocket in background after the user approves in their wallet.
+ */
+export async function detectRecentOnChainPayment(
+  userId: string,
+  input: {
+    asset: string;
+    network: string;
+    fromAddress: string;
+    toAddress: string;
+    amount: string;
+  },
+): Promise<{ found: boolean; txHash?: string }> {
+  if (!isAsset(input.asset) || !isChain(input.network)) return { found: false };
+  const from = input.fromAddress.trim();
+  const to = input.toAddress.trim();
+  if (!from || !to) return { found: false };
+
+  const expectedUnits = assetUnits(input.asset, input.amount);
+  const existingRows = await q<{ tx_hash: string }>(
+    'SELECT tx_hash FROM transactions WHERE from_user_id = $1 AND tx_hash IS NOT NULL ORDER BY created_at DESC LIMIT 30',
+    [userId],
+  );
+  const knownHashes = new Set(existingRows.map((r) => r.tx_hash.toLowerCase()));
+
+  try {
+    if (input.network === 'BSC' && ethers.isAddress(from) && ethers.isAddress(to)) {
+      const bsc = adapter('BSC') as any;
+      const latest: number = await bsc.provider.getBlockNumber();
+      const fromBlock = Math.max(0, latest - 45);
+
+      if (input.asset === 'USDT') {
+        const logs = await bsc.provider.getLogs({
+          address: config.BSC_USDT_CONTRACT,
+          fromBlock,
+          toBlock: latest,
+          topics: [
+            ERC20_TRANSFER_TOPIC,
+            ethers.zeroPadValue(from.toLowerCase(), 32),
+            ethers.zeroPadValue(to.toLowerCase(), 32),
+          ],
+        });
+        for (let i = logs.length - 1; i >= 0; i--) {
+          const log = logs[i];
+          if (!log.transactionHash || knownHashes.has(log.transactionHash.toLowerCase())) continue;
+          const val = BigInt(log.data);
+          if (val === expectedUnits) {
+            return { found: true, txHash: log.transactionHash };
+          }
+        }
+      } else if (input.asset === 'BNB') {
+        // Scan last 12 BSC blocks (~36 seconds) for matching native BNB transfer
+        const scanFrom = Math.max(0, latest - 12);
+        for (let b = latest; b >= scanFrom; b--) {
+          const blk = await bsc.provider.getBlock(b, true).catch(() => null);
+          const txs = blk?.prefetchedTransactions ?? [];
+          for (const t of txs) {
+            if (!t?.hash || knownHashes.has(t.hash.toLowerCase())) continue;
+            if (
+              t.from?.toLowerCase() === from.toLowerCase() &&
+              t.to?.toLowerCase() === to.toLowerCase() &&
+              BigInt(t.value ?? 0) === expectedUnits
+            ) {
+              return { found: true, txHash: t.hash };
+            }
+          }
+        }
+      }
+    } else if (input.network === 'TRON' && input.asset === 'USDT') {
+      const headers: Record<string, string> = config.TRON_API_KEY ? { 'TRON-PRO-API-KEY': config.TRON_API_KEY } : {};
+      const res = await fetch(
+        `${config.TRON_API_URL}/v1/accounts/${from}/transactions/trc20?contract_address=${config.TRON_USDT_CONTRACT}&limit=10`,
+        { headers, signal: AbortSignal.timeout(4500) },
+      );
+      if (res.ok) {
+        const json = (await res.json()) as { data?: any[] };
+        for (const ev of json.data ?? []) {
+          const hash = String(ev.transaction_id ?? '');
+          if (!hash || knownHashes.has(hash.toLowerCase())) continue;
+          if (
+            String(ev.from ?? '') === from &&
+            String(ev.to ?? '') === to &&
+            BigInt(ev.value ?? '0') === expectedUnits
+          ) {
+            return { found: true, txHash: hash };
+          }
+        }
+      }
+    }
+  } catch {
+    return { found: false };
+  }
+  return { found: false };
 }

@@ -646,6 +646,19 @@ export async function registerRoutes(app: FastifyInstance) {
       return txRes;
     });
 
+    r.post('/v1/pay/detect-onchain', async (req) => {
+      const body = z
+        .object({
+          asset: z.string(),
+          network: z.string(),
+          fromAddress: z.string().min(10).max(120),
+          toAddress: z.string().min(10).max(120),
+          amount: z.string(),
+        })
+        .parse(req.body);
+      return payments.detectRecentOnChainPayment(uid(req), body);
+    });
+
     // History
     r.get('/v1/transactions', async (req) => {
       const query = z.object({ before: z.string().datetime().optional(), limit: z.coerce.number().optional() }).parse(req.query);
