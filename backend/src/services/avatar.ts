@@ -124,3 +124,21 @@ export async function getUserAvatarBinary(userId: string) {
   if (!row?.avatar_data || !row.avatar_mime) throw notFound('Avatar not found');
   return { buffer: row.avatar_data, mime: row.avatar_mime };
 }
+
+export async function saveUserIdProofDoc(userId: string, base64Input: string) {
+  const { buffer, mime } = validateAndSanitizeBase64Image(base64Input);
+  await q(
+    'UPDATE users SET id_proof_doc_data = $2, id_proof_doc_mime = $3, id_proof_doc_uploaded_at = now() WHERE id = $1',
+    [userId, buffer, mime],
+  );
+  return { ok: true, mime, bytes: buffer.length };
+}
+
+export async function getUserIdProofDocBinary(userId: string) {
+  const row = await one<{ id_proof_doc_data: Buffer | null; id_proof_doc_mime: string | null }>(
+    'SELECT id_proof_doc_data, id_proof_doc_mime FROM users WHERE id = $1',
+    [userId],
+  );
+  if (!row?.id_proof_doc_data || !row.id_proof_doc_mime) throw notFound('ID proof document not found');
+  return { buffer: row.id_proof_doc_data, mime: row.id_proof_doc_mime };
+}

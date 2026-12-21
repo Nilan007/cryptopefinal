@@ -339,6 +339,32 @@ export async function getAdminOverview() {
   ]);
 
   const treasury = getTreasuryAddresses();
+  const treasuryEntries: Array<{ label: string; chain: Chain; asset: Asset; address: string }> = [
+    { label: 'USDT · BNB Smart Chain (BEP-20)', chain: 'BSC', asset: 'USDT', address: treasury.BSC },
+    { label: 'BNB · BNB Smart Chain', chain: 'BSC', asset: 'BNB', address: treasury.BSC },
+    { label: 'USDT · TRON (TRC-20)', chain: 'TRON', asset: 'USDT', address: treasury.TRON },
+    { label: 'Bitcoin (BTC)', chain: 'BTC', asset: 'BTC', address: treasury.BTC },
+    ...(treasury.SOL ? [{ label: 'Solana (SOL)', chain: 'SOL' as Chain, asset: 'SOL' as Asset, address: treasury.SOL }] : []),
+  ];
+
+  // Fetch live on-chain balance for every Treasury Wallet (fault-tolerant)
+  const treasuryWallets = await Promise.all(
+    treasuryEntries.map(async (tw) => {
+      let balance = '—';
+      let balanceOk = false;
+      try {
+        if (tw.address) {
+          const raw = await adapter(tw.chain).getBalance(tw.address, tw.asset);
+          balance = assetHuman(tw.asset, raw);
+          balanceOk = true;
+        }
+      } catch {
+        balance = '0';
+      }
+      return { ...tw, balance, balanceOk };
+    }),
+  );
+
   return {
     totalUsers: Number(userStats?.total ?? 0),
     totalLinkedWallets: Number(walletStats?.total ?? 0),
@@ -350,13 +376,7 @@ export async function getAdminOverview() {
       completed: Number(swapStats?.completed ?? 0),
       failed: Number(swapStats?.failed ?? 0),
     },
-    treasuryWallets: [
-      { label: 'USDT · BNB Smart Chain (BEP-20)', chain: 'BSC', asset: 'USDT', address: treasury.BSC },
-      { label: 'BNB · BNB Smart Chain', chain: 'BSC', asset: 'BNB', address: treasury.BSC },
-      { label: 'USDT · TRON (TRC-20)', chain: 'TRON', asset: 'USDT', address: treasury.TRON },
-      { label: 'Bitcoin (BTC)', chain: 'BTC', asset: 'BTC', address: treasury.BTC },
-      ...(treasury.SOL ? [{ label: 'Solana (SOL)', chain: 'SOL', asset: 'SOL', address: treasury.SOL }] : []),
-    ],
+    treasuryWallets,
   };
 }
 
@@ -367,39 +387,74 @@ export async function listAllSwapsAdmin(status?: string) {
   return { items: rows.map(swapView) };
 }
 
-export async function listAllUsersAdmin(search?: string) {
+export async function listAllUsersAdmin(search?: string, page = 1, limit = 50) {
   const term = search?.trim() || '';
   const pattern = `%${term}%`;
-  const rows = await q<{
-    id: string;
-    name: string | null;
-    pay_id: string | null;
-    phone: string;
-    kyc_status: string;
-    status: string;
-    created_at: string;
-    wallet_count: string;
-    swap_count: string;
-  }>(
-    `SELECT u.id, u.name, u.pay_id, u.phone, u.kyc_status, u.status, u.created_at,
-            (SELECT COUNT(*) FROM linked_wallets w WHERE w.user_id = u.id)::text AS wallet_count,
-            (SELECT COUNT(*) FROM swaps s WHERE s.user_id = u.id)::text AS swap_count
-       FROM users u
-      WHERE ($1 = '' OR u.name ILIKE $2 OR u.pay_id ILIKE $2 OR u.phone ILIKE $2)
-      ORDER BY u.created_at DESC
-      LIMIT 100`,
-    [term, pattern],
-  );
+  const safeLimit = Math.min(Math.max(1, limit), 200);
+  const safePage = Math.max(1, page);
+  const offset = (safePage - 1) * safeLimit;
+
+  const [countRow, rows] = await Promise.all([
+    one<{ total: string }>(
+      `SELECT COUNT(*)::text AS total FROM users u
+        WHERE ($1 = '' OR u.name ILIKE $2 OR u.pay_id ILIKE $2 OR u.phone ILIKE $2 OR u.country_code ILIKE $2)`,
+      [term, pattern],
+    ),
+    q<{
+      id: string;
+      name: string | null;
+      pay_id: string | null;
+      phone: string;
+      country_code: string | null;
+      currency_code: string | null;
+      gender: string | null;
+      id_proof_type: string | null;
+      id_proof_last4: string | null;
+      has_id_doc: boolean;
+      kyc_status: string;
+      status: string;
+      created_at: string;
+      wallet_count: string;
+      swap_count: string;
+      gold_ug: string;
+    }>(
+      `SELECT u.id, u.name, u.pay_id, u.phone, u.country_code, u.currency_code, u.gender,
+              u.id_proof_type, u.id_proof_last4, (u.id_proof_doc_data IS NOT NULL) AS has_id_doc,
+              u.kyc_status, u.status, u.created_at,
+              (SELECT COUNT(*) FROM linked_wallets w WHERE w.user_id = u.id)::text AS wallet_count,
+              (SELECT COUNT(*) FROM swaps s WHERE s.user_id = u.id)::text AS swap_count,
+              COALESCE((SELECT SUM(CASE WHEN entry_type IN ('BUY_CREDIT','REDEEM_DEBIT','CORRECTION') THEN delta_ug ELSE 0 END)
+                          FROM gold_ledger gl WHERE gl.user_id = u.id), 0)::text AS gold_ug
+         FROM users u
+        WHERE ($1 = '' OR u.name ILIKE $2 OR u.pay_id ILIKE $2 OR u.phone ILIKE $2 OR u.country_code ILIKE $2)
+        ORDER BY u.created_at DESC
+        LIMIT $3 OFFSET $4`,
+      [term, pattern, safeLimit, offset],
+    ),
+  ]);
+
+  const total = Number(countRow?.total ?? 0);
   return {
+    total,
+    page: safePage,
+    limit: safeLimit,
+    totalPages: Math.max(1, Math.ceil(total / safeLimit)),
     users: rows.map((r) => ({
       id: r.id,
       name: r.name ?? 'Unnamed',
       payId: r.pay_id ? fullPayId(r.pay_id) : null,
       phone: r.phone,
+      countryCode: r.country_code ?? 'IN',
+      currencyCode: r.currency_code ?? 'INR',
+      gender: r.gender,
+      idProofType: r.id_proof_type,
+      idProofMasked: r.id_proof_last4 ? `•••• ${r.id_proof_last4}` : null,
+      hasIdProofDoc: Boolean(r.has_id_doc),
       kycStatus: r.kyc_status,
       status: r.status,
       walletCount: Number(r.wallet_count),
       swapCount: Number(r.swap_count),
+      goldHoldingsMg: Math.max(0, Number(r.gold_ug)) / 1000,
       createdAt: r.created_at,
     })),
   };

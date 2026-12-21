@@ -19,7 +19,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import QRCode from 'react-native-qrcode-svg';
 import Svg, { Path } from 'react-native-svg';
 import { Button, C, Card, Chip, ErrorText, Field, WaveBackground } from '../components/ui';
-import { api } from '../lib/api';
+import { api, PreparedPayment } from '../lib/api';
+import { requestWalletApproval } from '../lib/walletConnect';
 import { COUNTRIES, getCountry } from '../lib/countries';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
@@ -134,6 +135,7 @@ export default function GoldScreen() {
   const [payoutTouched, setPayoutTouched] = useState(false);
   const [screenshotBase64, setScreenshotBase64] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [payingWallet, setPayingWallet] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -250,6 +252,45 @@ export default function GoldScreen() {
     );
     if (manipulated.base64) {
       setScreenshotBase64(`data:image/jpeg;base64,${manipulated.base64}`);
+    }
+  };
+
+  const payQuoteWithConnectedWallet = async () => {
+    if (!quote) return;
+    setError(null);
+    setPayingWallet(true);
+    try {
+      const prep = await api.post<PreparedPayment>('/v1/pay/prepare', {
+        to: quote.receivingAddress,
+        asset: quote.coin,
+        network: quote.network,
+        amount: quote.coinAmount,
+        note: `24K Gold ${quote.goldMg.toFixed(2)}mg`,
+      });
+      const res = await requestWalletApproval(prep.walletRequest, prep.senderWallet?.walletProvider);
+      if (res.txHash) {
+        const fromAddr = prep.senderWallet?.address || sendingAddress;
+        setTxHash(res.txHash);
+        if (fromAddr) {
+          setSendingAddress(fromAddr);
+          if (!payoutTouched) setPayoutAddress(fromAddr);
+        }
+        const depRes = await api.post<{ cpayGoldId: string; status: string; message: string }>('/v1/gold/deposits', {
+          quoteId: quote.quoteId,
+          txHash: res.txHash,
+          sendingAddress: fromAddr || quote.receivingAddress,
+          payoutAddress: (payoutTouched && payoutAddress ? payoutAddress : fromAddr) || quote.receivingAddress,
+          idempotencyKey: `dep-${quote.quoteId}`,
+        });
+        Alert.alert(`Gold Payment Submitted (${depRes.cpayGoldId})`, depRes.message, [
+          { text: 'View Gold Wallet', onPress: () => router.replace('/gold-wallet') },
+        ]);
+        setQuote(null);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Wallet payment cancelled or failed.');
+    } finally {
+      setPayingWallet(false);
     }
   };
 
@@ -510,6 +551,15 @@ export default function GoldScreen() {
                         </Text>
                       </View>
                     ) : null}
+
+                    {/* 1-Tap Pay Directly from Connected Wallet */}
+                    <View style={{ marginTop: 14 }}>
+                      <Button
+                        title={payingWallet ? 'Waiting for Connected Wallet…' : `Pay ${quote.coinAmount} ${quote.coin} with Connected Wallet`}
+                        onPress={payQuoteWithConnectedWallet}
+                        loading={payingWallet}
+                      />
+                    </View>
 
                     {/* Trust Wallet Receiving Address + QR */}
                     <View style={s.qrBox}>

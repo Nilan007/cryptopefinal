@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Button, C, Card, Chip, CpLogo, ErrorText, Field, Sub, Title, WaveBackground } from '../components/ui';
@@ -66,6 +68,8 @@ export default function Onboarding() {
   const [returnToReview, setReturnToReview] = useState(false);
   const [highlightKey, setHighlightKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [idDocUploaded, setIdDocUploaded] = useState(false);
+  const [uploadingIdDoc, setUploadingIdDoc] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Screen 2 (UPI ID) live check state
@@ -264,6 +268,38 @@ export default function Onboarding() {
   const activeIdRule = draft.govIdType ? GOV_ID_RULES[draft.govIdType] : GOV_ID_RULES[activeCountry.idTypes[0]];
   const govIdErr = draft.govIdNumber.length > 0 ? activeIdRule.validate(draft.govIdNumber) : null;
   const govIdValid = draft.govIdNumber.length > 0 && !govIdErr;
+
+  const uploadIdProofPhoto = async (source: 'camera' | 'gallery') => {
+    setError(null);
+    const perm =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError(`Please allow ${source} permission to upload your ID proof.`);
+      return;
+    }
+    const res =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.75 })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.75 });
+    if (res.canceled || !res.assets[0]) return;
+    setUploadingIdDoc(true);
+    try {
+      const m = await ImageManipulator.manipulateAsync(
+        res.assets[0].uri,
+        [{ resize: { width: 1200 } }],
+        { compress: 0.78, format: ImageManipulator.SaveFormat.JPEG, base64: true },
+      );
+      if (!m.base64) throw new Error('Could not process ID photo');
+      await api.post('/v1/me/id-proof-doc', { imageBase64: `data:image/jpeg;base64,${m.base64}` });
+      setIdDocUploaded(true);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to upload ID proof photo');
+    } finally {
+      setUploadingIdDoc(false);
+    }
+  };
 
   const submitStep6 = () => {
     const vErr = activeIdRule.validate(draft.govIdNumber);
@@ -680,10 +716,43 @@ export default function Onboarding() {
                     onSubmitEditing={submitStep6}
                     error={error ?? govIdErr}
                   />
+                  <View style={{ marginBottom: 14 }}>
+                    <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>
+                      Upload {activeIdRule.label} Photo (Aadhaar / PAN / Driving Licence)
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <Pressable
+                        onPress={() => uploadIdProofPhoto('camera')}
+                        disabled={uploadingIdDoc}
+                        style={[s.optionCard, { flex: 1, marginBottom: 0, justifyContent: 'center', paddingVertical: 12 }]}
+                      >
+                        <Ionicons name="camera-outline" size={18} color={C.primary} style={{ marginRight: 6 }} />
+                        <Text style={{ color: C.text, fontWeight: '700', fontSize: 13 }}>Camera</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => uploadIdProofPhoto('gallery')}
+                        disabled={uploadingIdDoc}
+                        style={[s.optionCard, { flex: 1, marginBottom: 0, justifyContent: 'center', paddingVertical: 12 }]}
+                      >
+                        <Ionicons name="images-outline" size={18} color={C.primary} style={{ marginRight: 6 }} />
+                        <Text style={{ color: C.text, fontWeight: '700', fontSize: 13 }}>Gallery</Text>
+                      </Pressable>
+                    </View>
+                    {uploadingIdDoc ? (
+                      <Text style={{ color: C.primary, fontSize: 12, marginTop: 6, fontWeight: '700' }}>Uploading secured ID proof…</Text>
+                    ) : idDocUploaded ? (
+                      <Text style={{ color: C.success, fontSize: 12, marginTop: 6, fontWeight: '700' }}>✓ ID proof photo uploaded & secured</Text>
+                    ) : (
+                      <Text style={{ color: C.muted, fontSize: 11, marginTop: 6 }}>
+                        Upload any 1 government ID proof (JPG/PNG/WebP up to 5 MB, location metadata stripped).
+                      </Text>
+                    )}
+                  </View>
+
                   <Button
                     title={returnToReview ? 'Save & Return' : 'Next'}
                     onPress={submitStep6}
-                    disabled={!govIdValid}
+                    disabled={!govIdValid || uploadingIdDoc}
                   />
                 </View>
               ) : null}

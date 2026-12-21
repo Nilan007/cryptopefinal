@@ -379,7 +379,14 @@ export interface AdminOverview {
   totalLinkedWallets: number;
   totalTransactions: number;
   swaps: { total: number; pending: number; verified: number; completed: number; failed: number };
-  treasuryWallets: { label: string; chain: string; asset: string; address: string }[];
+  treasuryWallets: {
+    label: string;
+    chain: string;
+    asset: string;
+    address: string;
+    balance?: string;
+    balanceOk?: boolean;
+  }[];
 }
 
 export interface AdminUser {
@@ -387,9 +394,16 @@ export interface AdminUser {
   name: string;
   payId: string | null;
   phone: string;
+  countryCode?: string;
+  currencyCode?: string;
+  gender?: string | null;
+  idProofType?: string | null;
+  idProofMasked?: string | null;
+  hasIdProofDoc?: boolean;
   kycStatus: string;
   status: string;
   walletCount: number;
   swapCount: number;
+  goldHoldingsMg?: number;
   createdAt: string;
 }

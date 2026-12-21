@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { C, Card, Chip, CpLogo, ErrorText, shortAddr } from '../components/ui';
 import { AdminOverview, AdminUser, api, SwapRecord } from '../lib/api';
+import { countryFlag } from '../lib/countries';
 import { useAuth } from '../lib/auth';
 
 type AdminTab = 'swaps' | 'users' | 'treasury';
@@ -16,6 +17,9 @@ export default function AdminPanel() {
   const [tab, setTab] = useState<AdminTab>('swaps');
   const [filter, setFilter] = useState<SwapFilter>('ALL');
   const [userSearch, setUserSearch] = useState('');
+  const [userPage, setUserPage] = useState(1);
+  const [userTotalPages, setUserTotalPages] = useState(1);
+  const [userTotal, setUserTotal] = useState(0);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [swaps, setSwaps] = useState<SwapRecord[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -29,16 +33,20 @@ export default function AdminPanel() {
       const [ov, sw, us] = await Promise.all([
         api.get<AdminOverview>('/v1/admin/overview'),
         api.get<{ items: SwapRecord[] }>(`/v1/admin/swaps${filter !== 'ALL' ? `?status=${filter}` : ''}`),
-        api.get<{ users: AdminUser[] }>(`/v1/admin/users${userSearch ? `?q=${encodeURIComponent(userSearch)}` : ''}`),
+        api.get<{ users: AdminUser[]; total?: number; totalPages?: number }>(
+          `/v1/admin/users?page=${userPage}&limit=50${userSearch ? `&q=${encodeURIComponent(userSearch)}` : ''}`,
+        ),
       ]);
       setOverview(ov);
       setSwaps(sw.items);
       setUsers(us.users);
+      setUserTotal(us.total ?? us.users.length);
+      setUserTotalPages(us.totalPages ?? 1);
       setError(null);
     } catch (e: any) {
       setError(e.message);
     }
-  }, [filter, userSearch]);
+  }, [filter, userSearch, userPage]);
 
   useFocusEffect(
     useCallback(() => {
@@ -322,34 +330,69 @@ export default function AdminPanel() {
           </>
         ) : null}
 
-        {/* TAB 2: ALL USERS */}
+        {/* TAB 2: ALL USERS (Paginated & Detailed for 1,000s of users) */}
         {tab === 'users' ? (
           <>
             <View style={s.searchBox}>
               <Ionicons name="search" size={16} color={C.muted} style={{ marginRight: 8 }} />
               <TextInput
                 value={userSearch}
-                onChangeText={setUserSearch}
-                placeholder="Search users by name, Pay ID, or phone..."
+                onChangeText={(v) => {
+                  setUserSearch(v);
+                  setUserPage(1);
+                }}
+                placeholder="Search by name, Pay ID, phone, or country..."
                 placeholderTextColor="#94A3B8"
                 style={{ flex: 1, height: 42, fontSize: 14, color: C.text }}
               />
             </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>
+                Showing {users.length} of {userTotal} users (Page {userPage}/{userTotalPages})
+              </Text>
+              {userTotalPages > 1 ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Pressable
+                    disabled={userPage <= 1}
+                    onPress={() => setUserPage((p) => Math.max(1, p - 1))}
+                    style={{ opacity: userPage <= 1 ? 0.4 : 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: C.card }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>‹ Prev</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={userPage >= userTotalPages}
+                    onPress={() => setUserPage((p) => Math.min(userTotalPages, p + 1))}
+                    style={{ opacity: userPage >= userTotalPages ? 0.4 : 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: C.card }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Next ›</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
             <Card style={{ paddingVertical: 4 }}>
               {users.map((u, i) => (
                 <View key={u.id} style={[{ paddingVertical: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View>
-                      <Text style={{ fontWeight: '800', fontSize: 14, color: C.text }}>{u.name}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontWeight: '800', fontSize: 14, color: C.text }}>
+                        {countryFlag(u.countryCode)} {u.name} {u.gender ? `(${u.gender})` : ''}
+                      </Text>
                       <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600' }}>{u.payId ?? 'No Pay ID'}</Text>
-                      <Text style={{ fontSize: 11, color: C.muted }}>{u.phone}</Text>
+                      <Text style={{ fontSize: 11, color: C.muted }}>{u.phone} · {u.currencyCode ?? 'INR'}</Text>
+                      <Text style={{ fontSize: 11, color: C.muted, marginTop: 3 }}>
+                        ID: {u.idProofType ? `${u.idProofType} ${u.idProofMasked ?? ''}` : 'Pending'} ·{' '}
+                        {u.hasIdProofDoc ? 'Doc Uploaded ✓' : 'No Doc'} · KYC: {u.kycStatus}
+                      </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: C.text }}>
-                        {u.walletCount} Wallet{u.walletCount === 1 ? '' : 's'} · {u.swapCount} Swap{u.swapCount === 1 ? '' : 's'}
+                        {u.walletCount} Wallets · {u.swapCount} Swaps
+                      </Text>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#FDE047', marginTop: 2 }}>
+                        Gold: {(u.goldHoldingsMg ?? 0).toFixed(2)} mg
                       </Text>
                       <Text style={{ fontSize: 10, color: C.muted, marginTop: 2 }}>
-                        Joined {new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
+                        {new Date(u.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
                       </Text>
                     </View>
                   </View>
@@ -359,19 +402,24 @@ export default function AdminPanel() {
           </>
         ) : null}
 
-        {/* TAB 3: TREASURY WALLETS */}
+        {/* TAB 3: TREASURY WALLETS WITH LIVE ON-CHAIN BALANCES */}
         {tab === 'treasury' ? (
           <Card>
-            <Text style={{ fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 10 }}>Configured Treasury Wallets</Text>
+            <Text style={{ fontWeight: '900', fontSize: 15, color: C.text, marginBottom: 10 }}>
+              Treasury Wallets · Live On-Chain Balances
+            </Text>
             {(overview?.treasuryWallets ?? []).map((tw, i) => (
               <View key={`${tw.chain}-${tw.asset}`} style={[{ paddingVertical: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ fontWeight: '800', color: C.text }}>{tw.label}</Text>
+                  <Text style={{ fontWeight: '800', color: C.text, flex: 1 }}>{tw.label}</Text>
+                  <Text style={{ fontWeight: '900', color: C.success, fontSize: 14, marginRight: 10 }}>
+                    {tw.balance ?? '—'} {tw.asset}
+                  </Text>
                   <Pressable onPress={() => copy(`tw-${i}`, tw.address)}>
                     <Text style={{ color: C.primary, fontWeight: '800', fontSize: 12 }}>{copied === `tw-${i}` ? 'Copied ✓' : 'Copy'}</Text>
                   </Pressable>
                 </View>
-                <Text selectable style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
+                <Text selectable style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
                   {tw.address}
                 </Text>
               </View>

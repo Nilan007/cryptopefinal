@@ -467,79 +467,43 @@ export default function Home() {
 
           {/* Rich 2D Medallion Action Hub (Fits cleanly on all screen widths) */}
           <View style={s.actionHub}>
-            <View style={s.actionPillRow}>
-              <ActionPill icon2d="send" label={t('pay')} onPress={() => router.push('/contacts')} />
-              <ActionPill icon2d="exchange" label="Exchange" onPress={() => router.push('/swap')} />
-              <ActionPill icon2d="invest" label={t('investment')} onPress={() => router.push('/investment')} />
+            <View style={s.subActionRow}>
+              <Pressable onPress={() => router.push('/contacts')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="send" size={40} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{t('pay')}</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/swap')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="exchange" size={40} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Exchange</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="gold" size={40} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+                <Icon2D name="invest" size={40} />
+                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Yield</Text>
+              </Pressable>
             </View>
 
             <View style={s.subActionRow}>
               <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="bank" size={36} />
+                <Icon2D name="bank" size={38} />
                 <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="qr" size={36} />
+                <Icon2D name="qr" size={38} />
                 <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="ai" size={36} />
+                <Icon2D name="ai" size={38} />
                 <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="wallets" size={36} />
+                <Icon2D name="wallets" size={38} />
                 <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
-          </View>
-
-          {/* 24K Digital Gold — Buy & Sell Showcase Card */}
-          <View style={{ paddingHorizontal: CARD_HORIZONTAL_PAD, marginTop: 14 }}>
-            <Pressable
-              onPress={() => router.push('/gold')}
-              style={({ pressed }) => [s.goldHomeCard, pressed && { opacity: 0.92 }]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Icon2D name="gold" size={44} />
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900' }}>{t('gold')}</Text>
-                    <View
-                      style={{
-                        backgroundColor: goldSummary?.buyingAvailable ? 'rgba(34,197,94,0.2)' : 'rgba(251,191,36,0.2)',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 999,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: goldSummary?.buyingAvailable ? C.success : '#FDE047',
-                          fontSize: 9,
-                          fontWeight: '900',
-                        }}
-                      >
-                        {goldSummary?.buyingAvailable ? 'LIVE 24K' : 'BUY · SELL'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={{ color: '#FDE68A', fontSize: 11, fontWeight: '600', marginTop: 2 }}>
-                    {goldSummary?.buyPricePerGramLocal
-                      ? `Buy ${goldSummary.currencySymbol}${goldSummary.buyPricePerGramLocal.toLocaleString('en-IN', { maximumFractionDigits: 0 })}/g · Sell ${goldSummary.currencySymbol}${(goldSummary.sellPricePerGramLocal ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}/g`
-                      : '999.9 Pure 24K Gold · Buy from ₹10 eq · Sell anytime'}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color="#FDE047" />
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <Pressable onPress={() => router.push('/gold')} style={s.goldHomeBuyBtn}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{t('buyGold')}</Text>
-                </Pressable>
-                <Pressable onPress={() => router.push('/gold-wallet')} style={s.goldHomeSellBtn}>
-                  <Text style={{ color: '#FDE047', fontSize: 12, fontWeight: '800' }}>Sell / {t('goldWallet')}</Text>
-                </Pressable>
-              </View>
-            </Pressable>
           </View>
 
           {/* Continuous Right-to-Left Live Market Ticker */}

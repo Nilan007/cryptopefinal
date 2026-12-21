@@ -172,6 +172,13 @@ export async function registerRoutes(app: FastifyInstance) {
       return { ok: true };
     });
 
+    r.post('/v1/me/id-proof-doc', { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
+      const b = z.object({ imageBase64: z.string().min(32) }).parse(req.body);
+      const res = await avatar.saveUserIdProofDoc(uid(req), b.imageBase64);
+      await audit(uid(req), 'profile.id_proof_doc.upload', req.ip, { mime: res.mime, bytes: res.bytes });
+      return res;
+    });
+
     r.post('/v1/me/pin/verify', { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (req) => {
       const body = z.object({ pin: z.string() }).parse(req.body);
       await auth.verifyPin(uid(req), body.pin);
@@ -496,8 +503,22 @@ export async function registerRoutes(app: FastifyInstance) {
       admin.get('/v1/admin/overview', async () => swaps.getAdminOverview());
 
       admin.get('/v1/admin/users', async (req) => {
-        const query = z.object({ q: z.string().max(60).optional() }).parse(req.query);
-        return swaps.listAllUsersAdmin(query.q);
+        const query = z
+          .object({
+            q: z.string().max(60).optional(),
+            page: z.coerce.number().int().min(1).optional(),
+            limit: z.coerce.number().int().min(1).max(200).optional(),
+          })
+          .parse(req.query);
+        return swaps.listAllUsersAdmin(query.q, query.page, query.limit);
+      });
+
+      admin.get('/v1/admin/users/:id/id-proof-doc', async (req, reply: FastifyReply) => {
+        const params = z.object({ id: z.string().uuid() }).parse(req.params);
+        const doc = await avatar.getUserIdProofDocBinary(params.id);
+        reply.header('Content-Type', doc.mime);
+        reply.header('Cache-Control', 'private, max-age=300');
+        return reply.send(doc.buffer);
       });
 
       admin.get('/v1/admin/swaps', async (req) => {
