@@ -5,11 +5,16 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { Button, C, Card, ErrorText, Field, fmtInr, Screen, shortAddr } from '../components/ui';
 import { api, PreparedPayment, Tx } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { requestWalletApproval, WALLET_APPS } from '../lib/walletConnect';
 
 export default function Confirm() {
+  const { profile } = useAuth();
   const p = useLocalSearchParams<{ to: string; asset: string; amount: string; note?: string; network?: string; walletSlot?: string }>();
   const [prep, setPrep] = useState<PreparedPayment | null>(null);
+  const [instantAllowance, setInstantAllowance] = useState<number>(0);
+  const [instantConfigured, setInstantConfigured] = useState(false);
+  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [openedDeepLink, setOpenedDeepLink] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
@@ -28,7 +33,46 @@ export default function Confirm() {
 
   useEffect(() => {
     api.post<PreparedPayment>('/v1/pay/prepare', body).then(setPrep).catch((e) => setError(e.message));
+    if (p.asset === 'USDT' && (!p.network || p.network === 'BSC')) {
+      api
+        .get<{ configured: boolean; allowanceUsdt: string }>(
+          `/v1/pay/instant-usdt/status${walletSlotNum ? `?walletSlot=${walletSlotNum}` : ''}`,
+        )
+        .then((s) => {
+          setInstantConfigured(Boolean(s.configured));
+          setInstantAllowance(Number(s.allowanceUsdt ?? 0));
+        })
+        .catch(() => undefined);
+    }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const payInstantlyNoPopup = async () => {
+    if (!prep) return;
+    if (profile?.hasPin && pin.trim().length !== 6) {
+      setError('Enter your 6-digit PIN to confirm instant transfer.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const tx = await api.post<Tx>('/v1/pay/instant-usdt/send', {
+        to: p.to,
+        amount: prep.quote.amount,
+        note: p.note || undefined,
+        pin: pin.trim() || undefined,
+        walletSlot: walletSlotNum,
+        idempotencyKey: idem,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      if (router.canDismiss()) router.dismissAll();
+      router.replace({ pathname: '/result', params: { id: tx.id } });
+    } catch (e: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined);
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const recordAndFinish = async (txHash?: string) => {
     if (!prep) return;
@@ -97,6 +141,11 @@ export default function Confirm() {
   const r = quote.recipient;
   const walletLabel =
     WALLET_APPS.find((w) => w.id === senderWallet?.walletProvider)?.name ?? senderWallet?.walletProvider ?? 'Connected Wallet';
+  const canInstantUsdt =
+    instantConfigured &&
+    quote.asset === 'USDT' &&
+    quote.network === 'BSC' &&
+    instantAllowance >= Number(quote.amount);
 
   return (
     <Screen>
@@ -129,8 +178,36 @@ export default function Confirm() {
 
       <ErrorText>{error}</ErrorText>
 
+      {canInstantUsdt ? (
+        <Card style={{ borderColor: 'rgba(34, 197, 94, 0.45)', backgroundColor: 'rgba(10, 28, 22, 0.9)' }}>
+          <Text style={{ color: C.success, fontWeight: '900', fontSize: 14, marginBottom: 4 }}>
+            ⚡ 1-Tap Instant Pay Ready (No Wallet Popup)
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 12, marginBottom: 10 }}>
+            Pre-approved limit: ${instantAllowance.toFixed(2)} USDT · Transfers directly on BSC without leaving CryptoPe.
+          </Text>
+          {profile?.hasPin ? (
+            <Field
+              label="Enter 6-digit PIN"
+              value={pin}
+              onChangeText={(t) => setPin(t.replace(/\D/g, ''))}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              placeholder="••••••"
+            />
+          ) : null}
+          <Button
+            title={busy ? 'Sending USDT on BSC…' : `⚡ Pay ${quote.amount} USDT Instantly`}
+            onPress={payInstantlyNoPopup}
+            loading={busy}
+          />
+        </Card>
+      ) : null}
+
       <Button
-        title={busy ? `Waiting for ${walletLabel}…` : `Approve in ${walletLabel}`}
+        title={busy ? `Waiting for ${walletLabel}…` : canInstantUsdt ? `Or Approve Manually in ${walletLabel}` : `Approve in ${walletLabel}`}
+        variant={canInstantUsdt ? 'secondary' : 'primary'}
         onPress={approveInWallet}
         loading={busy}
       />

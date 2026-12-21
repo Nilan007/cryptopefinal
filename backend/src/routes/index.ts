@@ -12,6 +12,7 @@ import * as avatar from '../services/avatar';
 import * as earn from '../services/earn';
 import * as gold from '../services/gold';
 import * as goldAdmin from '../services/goldAdmin';
+import * as instantUsdt from '../services/instantUsdt';
 import * as news from '../services/news';
 import * as payments from '../services/payments';
 import * as payouts from '../services/payouts';
@@ -606,6 +607,43 @@ export async function registerRoutes(app: FastifyInstance) {
         reply.header('Content-Disposition', 'attachment; filename="cryptope-gold-ledger.csv"');
         return reply.send(csv);
       });
+    });
+
+    // Instant 1-Tap BEP-20 USDT (One-time approve on connect -> zero popup transfers)
+    r.get('/v1/pay/instant-usdt/status', async (req) => {
+      const query = z.object({ walletSlot: z.coerce.number().int().min(1).max(3).optional() }).parse(req.query);
+      return instantUsdt.getInstantUsdtStatus(uid(req), query.walletSlot as any);
+    });
+
+    r.post('/v1/pay/instant-usdt/approve-prepare', async (req) => {
+      const body = z
+        .object({
+          capUsdt: z.coerce.number().min(0).max(100000),
+          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+        })
+        .parse(req.body);
+      return instantUsdt.prepareUsdtApproval(uid(req), body.capUsdt, body.walletSlot as any);
+    });
+
+    r.post('/v1/pay/instant-usdt/send', async (req, reply: FastifyReply) => {
+      const body = z
+        .object({
+          to: z.string().min(3).max(120),
+          amount: z.string(),
+          note: z.string().max(100).optional(),
+          pin: z.string().optional(),
+          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+          idempotencyKey: z.string().max(80).optional(),
+        })
+        .parse(req.body);
+      const txRes = await instantUsdt.executeInstantUsdtTransfer(uid(req), body as any);
+      await audit(uid(req), 'pay.instant_usdt', req.ip, {
+        txId: txRes.id,
+        amount: txRes.amount,
+        txHash: txRes.txHash,
+      });
+      reply.code(201);
+      return txRes;
     });
 
     // History

@@ -98,6 +98,8 @@ const schema = z.object({
 
   // ---- Treasury Wallets for Crypto -> Fiat Swaps ----
   TREASURY_BSC_ADDRESS: z.string().default('0x677d689122b4f25e275b2e8c0ea390c1aee1447c'),
+  // Optional dedicated BSC Relayer Gas Wallet private key for 1-Tap Instant BEP-20 USDT transfers
+  BSC_RELAYER_PRIVATE_KEY: z.string().default(''),
   TREASURY_TRON_ADDRESS: z.string().default('TUo8zjEBd58XzucYgRFeaSPaDG4oxBti1A'),
   TREASURY_BTC_ADDRESS: z.string().default('1KvWp3sHYh3PNEd9vvhCrAL2A2rPZ73x5j'),
   TREASURY_SOL_ADDRESS: z.string().default(''),
