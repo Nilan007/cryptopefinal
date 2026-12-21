@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Button, C, Card, ErrorText, Field, fmtInr, Screen, shortAddr } from '../components/ui';
 import { api, PreparedPayment, Tx } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { requestWalletApproval, WALLET_APPS } from '../lib/walletConnect';
+import { getActiveSession, requestWalletApproval, WALLET_APPS } from '../lib/walletConnect';
 
 export default function Confirm() {
   const { profile } = useAuth();
@@ -34,6 +34,8 @@ export default function Confirm() {
   };
 
   useEffect(() => {
+    // Pre-warm WalletConnect relay immediately on screen open so tapping Approve opens wallet in <200ms
+    getActiveSession().catch(() => undefined);
     api.post<PreparedPayment>('/v1/pay/prepare', body).then(setPrep).catch((e) => setError(e.message));
     if (p.asset === 'USDT' && (!p.network || p.network === 'BSC')) {
       api
@@ -144,7 +146,7 @@ export default function Confirm() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') checkOnChain();
     });
-    const timer = setInterval(checkOnChain, 3500);
+    const timer = setInterval(checkOnChain, 1500);
     return () => {
       active = false;
       sub.remove();

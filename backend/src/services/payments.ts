@@ -496,7 +496,7 @@ export async function detectRecentOnChainPayment(
     if (input.network === 'BSC' && ethers.isAddress(from) && ethers.isAddress(to)) {
       const bsc = adapter('BSC') as any;
       const latest: number = await bsc.provider.getBlockNumber();
-      const fromBlock = Math.max(0, latest - 45);
+      const fromBlock = Math.max(0, latest - 20);
 
       if (input.asset === 'USDT') {
         const logs = await bsc.provider.getLogs({

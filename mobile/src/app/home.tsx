@@ -35,7 +35,7 @@ import { countryFlag, getCountry } from '../lib/countries';
 import { txTitle } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
-import { WALLET_APPS } from '../lib/walletConnect';
+import { getActiveSession, WALLET_APPS } from '../lib/walletConnect';
 
 const CARD_HORIZONTAL_PAD = 16;
 
@@ -240,6 +240,8 @@ export default function Home() {
 
   // Instantly hydrate cached wallet balance & recent transactions so Home never starts blank
   useEffect(() => {
+    // Pre-warm WalletConnect relay in background so payments open wallet instantaneously
+    getActiveSession().catch(() => undefined);
     AsyncStorage.getItem(HOME_CACHE_KEY)
       .then((raw) => {
         if (!raw) return;

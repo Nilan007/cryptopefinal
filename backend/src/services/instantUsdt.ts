@@ -55,23 +55,23 @@ export async function getInstantUsdtStatus(userId: string, walletSlot?: WalletSl
   let balanceUsdt = '0';
 
   try {
-    const bnbRaw: bigint = await bsc.provider.getBalance(relayer.address);
-    relayerBnb = Number(ethers.formatEther(bnbRaw)).toFixed(5);
+    const tasks: Promise<any>[] = [bsc.provider.getBalance(relayer.address)];
+    if (userBsc) {
+      tasks.push(usdt.allowance(userBsc, relayer.address), usdt.balanceOf(userBsc));
+    }
+    const results = await Promise.race([
+      Promise.all(tasks),
+      new Promise<null>((r) => setTimeout(() => r(null), 3000)),
+    ]);
+    if (results) {
+      relayerBnb = Number(ethers.formatEther(results[0] as bigint)).toFixed(5);
+      if (userBsc && results[1] !== undefined) {
+        allowanceUsdt = assetHuman('USDT', results[1] as bigint);
+        balanceUsdt = assetHuman('USDT', results[2] as bigint);
+      }
+    }
   } catch {
     /* ignore transient RPC issue */
-  }
-
-  if (userBsc) {
-    try {
-      const [allowRaw, balRaw]: [bigint, bigint] = await Promise.all([
-        usdt.allowance(userBsc, relayer.address),
-        usdt.balanceOf(userBsc),
-      ]);
-      allowanceUsdt = assetHuman('USDT', allowRaw);
-      balanceUsdt = assetHuman('USDT', balRaw);
-    } catch {
-      /* ignore transient RPC issue */
-    }
   }
 
   return {
