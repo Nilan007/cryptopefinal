@@ -10,12 +10,48 @@ import { isRedisReady, rawRedisClient } from './lib/redis';
 import { registerRoutes } from './routes';
 import { adapters } from './chains';
 
+const ALLOWED_ORIGINS = new Set([
+  'https://cryptopefinal.onrender.com',
+  'https://cryptopefinal-web.onrender.com',
+  'capacitor://localhost',
+  'http://localhost',
+]);
+
 export async function buildServer() {
   const app = Fastify({ loggerInstance: logger as unknown as FastifyBaseLogger, trustProxy: true, bodyLimit: 32 * 1024 });
 
-  await app.register(helmet, { crossOriginResourcePolicy: { policy: 'cross-origin' } });
+  // Enforce HTTPS everywhere in production (behind Render's TLS reverse proxy)
+  if (config.NODE_ENV === 'production') {
+    app.addHook('onRequest', async (req, reply) => {
+      if (req.url === '/health') return;
+      const proto = req.headers['x-forwarded-proto'];
+      if (proto === 'http' && req.headers.host) {
+        return reply.code(301).redirect(`https://${req.headers.host}${req.url}`);
+      }
+    });
+  }
+
+  await app.register(helmet, {
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
+    noSniff: true,
+  });
+
   await app.register(cors, {
-    origin: true,
+    origin: (origin, cb) => {
+      // Allow native mobile apps (no Origin header), exact trusted production origins, and local dev
+      if (
+        !origin ||
+        ALLOWED_ORIGINS.has(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      ) {
+        cb(null, true);
+        return;
+      }
+      cb(new Error('Origin not allowed by CORS'), false);
+    },
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });

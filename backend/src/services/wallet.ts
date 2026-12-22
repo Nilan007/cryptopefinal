@@ -5,6 +5,7 @@ import { one, q } from '../lib/db';
 import { badRequest } from '../lib/errors';
 import { getUsdToFiatRates, TOP_25_CURRENCIES } from '../lib/fiat';
 import { getMarketTicker } from '../lib/prices';
+import { redis } from '../lib/redis';
 
 export type WalletSlot = 1 | 2 | 3;
 
@@ -115,11 +116,21 @@ export async function unlinkWalletSlot(userId: string, walletSlot: number): Prom
 }
 
 async function safeOnChainBalance(chain: Chain, address: string, asset: Asset): Promise<{ units: bigint; ok: boolean }> {
+  const cacheKey = `bal:${chain}:${asset}:${address.toLowerCase()}`;
+  const cached = await redis.get(cacheKey).catch(() => null);
+  if (cached !== null) {
+    try {
+      return { units: BigInt(cached), ok: true };
+    } catch {
+      /* ignore corrupt cache */
+    }
+  }
   try {
     const units = await Promise.race([
       adapter(chain).getBalance(address, asset),
-      new Promise<bigint>((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000)),
+      new Promise<bigint>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000)),
     ]);
+    await redis.set(cacheKey, units.toString(), 'EX', 12).catch(() => undefined);
     return { units, ok: true };
   } catch {
     return { units: 0n, ok: false };

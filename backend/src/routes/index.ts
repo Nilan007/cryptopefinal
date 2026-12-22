@@ -77,10 +77,14 @@ export async function registerRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post('/v1/auth/refresh', async (req) => {
-    const body = z.object({ refreshToken: z.string().min(20) }).parse(req.body);
-    return auth.refreshSession(body.refreshToken);
-  });
+  app.post(
+    '/v1/auth/refresh',
+    { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } },
+    async (req) => {
+      const body = z.object({ refreshToken: z.string().min(20) }).parse(req.body);
+      return auth.refreshSession(body.refreshToken);
+    },
+  );
 
   // ------------ Authenticated ------------
   app.register(async (r) => {
@@ -625,7 +629,10 @@ export async function registerRoutes(app: FastifyInstance) {
       return instantUsdt.prepareUsdtApproval(uid(req), body.capUsdt, body.walletSlot as any);
     });
 
-    r.post('/v1/pay/instant-usdt/send', async (req, reply: FastifyReply) => {
+    r.post(
+      '/v1/pay/instant-usdt/send',
+      { config: { rateLimit: { max: 20, timeWindow: '5 minutes' } } },
+      async (req, reply: FastifyReply) => {
       const body = z
         .object({
           to: z.string().min(3).max(120),
