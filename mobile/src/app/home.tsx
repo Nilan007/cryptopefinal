@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   AssetIcon,
   BottomNav,
@@ -41,34 +41,37 @@ const CARD_HORIZONTAL_PAD = 16;
 
 const WALLET_THEME_GRADIENTS: Record<
   'navy' | 'orange' | 'tether',
-  { c1: string; c2: string; c3: string; border: string; badgeBg: string; accent: string; label: string }
+  { c1: string; c2: string; c3: string; glow: string; border: string; badgeBg: string; accent: string; label: string }
 > = {
   navy: {
-    c1: '#0D2259',
-    c2: '#091538',
-    c3: '#050B21',
-    border: 'rgba(96, 165, 250, 0.35)',
-    badgeBg: 'rgba(56, 189, 248, 0.2)',
+    c1: '#0F1B4C',
+    c2: '#0A102B',
+    c3: '#050816',
+    glow: '#38BDF8',
+    border: 'rgba(125, 211, 252, 0.34)',
+    badgeBg: 'rgba(56, 189, 248, 0.16)',
     accent: '#7DD3FC',
-    label: 'Navy',
+    label: 'Sapphire',
   },
   orange: {
-    c1: '#EA580C',
-    c2: '#B45309',
-    c3: '#6C220A',
-    border: 'rgba(251, 146, 60, 0.48)',
-    badgeBg: 'rgba(255, 237, 213, 0.2)',
+    c1: '#9A3412',
+    c2: '#431407',
+    c3: '#1C0A04',
+    glow: '#FB923C',
+    border: 'rgba(251, 146, 60, 0.42)',
+    badgeBg: 'rgba(251, 146, 60, 0.18)',
     accent: '#FED7AA',
-    label: 'Orange',
+    label: 'Copper',
   },
   tether: {
-    c1: '#26A17B',
-    c2: '#0F766E',
-    c3: '#064E3B',
-    border: 'rgba(52, 211, 153, 0.45)',
-    badgeBg: 'rgba(209, 250, 229, 0.2)',
+    c1: '#115E59',
+    c2: '#0A2E2B',
+    c3: '#041413',
+    glow: '#34D399',
+    border: 'rgba(52, 211, 153, 0.4)',
+    badgeBg: 'rgba(52, 211, 153, 0.18)',
     accent: '#A7F3D0',
-    label: 'Tether Green',
+    label: 'Emerald',
   },
 };
 
@@ -116,99 +119,198 @@ function WalletBalanceCard({
   const frac = (card.totalLocal % 1).toFixed(2).slice(1); // ".23"
 
   return (
-    <View style={[s.walletCard, { width, borderColor: palette.border }]}>
-      {/* Rich Colored Gradient + Subtle Curved Wave Inside Card */}
+    <View
+      style={[
+        s.walletCard,
+        {
+          width,
+          borderColor: palette.border,
+          borderRadius: 26,
+          padding: 18,
+          shadowColor: palette.glow,
+          shadowOpacity: 0.22,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 8,
+        },
+      ]}
+    >
+      {/* Modern Metallic Glass Mesh + Radial Aura + Brushed Diagonal Sheen */}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 360 200">
+        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 360 210">
           <Defs>
             <LinearGradient id={`wGrad-${card.slot}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop offset="0%" stopColor={palette.c1} />
-              <Stop offset="55%" stopColor={palette.c2} />
+              <Stop offset="52%" stopColor={palette.c2} />
               <Stop offset="100%" stopColor={palette.c3} />
             </LinearGradient>
+            <RadialGradient id={`wOrb-${card.slot}`} cx="85%" cy="14%" r="58%">
+              <Stop offset="0%" stopColor={palette.glow} stopOpacity="0.38" />
+              <Stop offset="55%" stopColor={palette.glow} stopOpacity="0.1" />
+              <Stop offset="100%" stopColor={palette.glow} stopOpacity="0" />
+            </RadialGradient>
+            <LinearGradient id={`wSheen-${card.slot}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
+              <Stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.02" />
+              <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+            </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="360" height="200" fill={`url(#wGrad-${card.slot})`} />
-          <Path
-            d="M -10 148 C 75 95, 195 185, 370 112"
-            stroke="rgba(255,255,255,0.14)"
-            strokeWidth="2"
-            fill="none"
-          />
-          <Path
-            d="M -10 168 C 85 115, 205 200, 370 132"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="1.5"
-            fill="none"
-          />
+          <Rect x="0" y="0" width="360" height="210" fill={`url(#wGrad-${card.slot})`} />
+          <Rect x="0" y="0" width="360" height="210" fill={`url(#wOrb-${card.slot})`} />
+          {/* Diagonal luxury glass reflection */}
+          <Path d="M 0 0 L 210 0 L 115 210 L 0 210 Z" fill={`url(#wSheen-${card.slot})`} />
+          {/* Fine geometric orbital arcs */}
+          <Circle cx="315" cy="30" r="88" stroke="rgba(255,255,255,0.08)" strokeWidth="1" fill="none" />
+          <Circle cx="315" cy="30" r="122" stroke="rgba(255,255,255,0.045)" strokeWidth="1" fill="none" />
         </Svg>
       </View>
 
+      {/* Top Header: Official Wallet Logo + Title + Compact Sync Pill */}
       <View style={s.walletCardTop}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={[s.slotBadge, { backgroundColor: palette.badgeBg }]}>
-            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>{card.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 12,
+              backgroundColor: 'rgba(255,255,255,0.94)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 4,
+            }}
+          >
+            {providerApp?.logo ? (
+              <Image source={providerApp.logo} style={{ width: 26, height: 26, borderRadius: 6 }} resizeMode="contain" />
+            ) : (
+              <Ionicons name="wallet" size={18} color="#0F172A" />
+            )}
           </View>
-          <Text style={{ color: palette.accent, fontSize: 12, fontWeight: '700' }}>
-            {providerApp?.name ?? card.label}
-          </Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>
+              {card.name.toUpperCase()} · {countryFlagStr} {currencyCode}
+            </Text>
+            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginTop: 1 }}>
+              {providerApp?.name ?? card.label}
+            </Text>
+          </View>
         </View>
 
-        <Pressable onPress={onCheckBalance} style={s.checkBtn} hitSlop={8}>
+        <Pressable
+          onPress={onCheckBalance}
+          hitSlop={8}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            backgroundColor: 'rgba(255,255,255,0.1)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.18)',
+            paddingHorizontal: 11,
+            paddingVertical: 6,
+            borderRadius: 999,
+          }}
+        >
           {checking ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Ionicons name="refresh" size={13} color="#FFFFFF" />
+            <Ionicons name="sync" size={13} color={palette.accent} />
           )}
-          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700', marginLeft: 4 }}>Check Balance</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Sync</Text>
         </Pressable>
       </View>
 
-      <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 10 }}>
-        Current balance · {countryFlagStr} {currencyCode}
-      </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 2 }}>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={1.2}
-          style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '900', letterSpacing: -0.5, flexShrink: 1 }}
-        >
-          {sym}
-          {whole}
-        </Text>
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 18, fontWeight: '700' }}>{frac}</Text>
-      </View>
-
-      {/* Fiat & Crypto Balance Split (Screenshot 4 style) */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
-        <View>
-          <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{fmtLocal(card.totalLocal, sym)}</Text>
-          <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}>Reference balance</Text>
-        </View>
-        <View>
-          <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
-            {card.usdtEquivalent.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT
+      {/* Hero Balance + Live USDT Pill */}
+      <View style={{ marginTop: 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '900', letterSpacing: -1, flexShrink: 1 }}
+          >
+            {sym}
+            {whole}
           </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}>Crypto balance</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 20, fontWeight: '700' }}>{frac}</Text>
         </View>
-        <Pressable onPress={onPayFromWallet} style={s.cardPayBtn}>
-          <Ionicons name="paper-plane" size={12} color="#FFFFFF" />
-          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', marginLeft: 4 }}>Pay</Text>
-        </Pressable>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              backgroundColor: 'rgba(0,0,0,0.28)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.12)',
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              borderRadius: 999,
+            }}
+          >
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#4ADE80' }} />
+            <Text style={{ color: '#F8FAFC', fontSize: 11.5, fontWeight: '800' }}>
+              {card.usdtEquivalent.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT
+            </Text>
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, fontWeight: '600' }}>Self-Custody Live</Text>
+        </View>
       </View>
 
-      {/* Networks + Address */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-        <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '600' }}>
-          {shortAddr(card.primaryAddress)}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          {card.chains.map((ch) => (
-            <View key={ch} style={s.netChip}>
-              <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{ch}</Text>
-            </View>
-          ))}
+      {/* Frosted Bottom Glass Dock: Address + Network + High-Contrast Pay CTA */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginTop: 18,
+          backgroundColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.14)',
+          borderRadius: 16,
+          paddingHorizontal: 12,
+          paddingVertical: 9,
+        }}
+      >
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.3 }}>
+            {shortAddr(card.primaryAddress)}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 5, marginTop: 4 }}>
+            {card.chains.map((ch) => (
+              <View
+                key={ch}
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.32)',
+                  paddingHorizontal: 7,
+                  paddingVertical: 2,
+                  borderRadius: 6,
+                }}
+              >
+                <Text style={{ color: palette.accent, fontSize: 9.5, fontWeight: '900' }}>{ch}</Text>
+              </View>
+            ))}
+          </View>
         </View>
+
+        <Pressable
+          onPress={onPayFromWallet}
+          style={({ pressed }) => [
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              backgroundColor: '#FFFFFF',
+              paddingHorizontal: 15,
+              paddingVertical: 9,
+              borderRadius: 12,
+            },
+            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
+          ]}
+        >
+          <Ionicons name="paper-plane" size={13} color="#090D1F" />
+          <Text style={{ color: '#090D1F', fontSize: 12, fontWeight: '900' }}>Pay</Text>
+        </Pressable>
       </View>
     </View>
   );
