@@ -237,13 +237,16 @@ export default function Wallets() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <Title>My 4 Crypto Wallets</Title>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Title>My 4 Crypto Wallets</Title>
+          </View>
           <Pressable
             onPress={onCheckBalances}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
+              flexShrink: 0,
               backgroundColor: 'rgba(139, 92, 246, 0.2)',
               borderWidth: 1,
               borderColor: 'rgba(167, 139, 250, 0.4)',
@@ -351,9 +354,14 @@ export default function Wallets() {
         </View>
 
         {/* Active Slot Linked Chains */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <Text style={{ fontWeight: '800', fontSize: 15, color: C.text }}>
-            {slotMeta.name} ({slotMeta.colorName}) · Linked Networks
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+            style={{ flex: 1, minWidth: 0, fontWeight: '800', fontSize: 14, color: C.text }}
+          >
+            {slotMeta.name} ({slotMeta.colorName}) · Linked
           </Text>
           {slotWallets.length > 0 ? (
             <Pressable
@@ -361,6 +369,7 @@ export default function Wallets() {
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
+                flexShrink: 0,
                 gap: 4,
                 backgroundColor: 'rgba(239, 68, 68, 0.16)',
                 borderWidth: 1,
@@ -371,7 +380,7 @@ export default function Wallets() {
               }}
             >
               <Ionicons name="power-outline" size={13} color="#F87171" />
-              <Text style={{ color: '#F87171', fontSize: 11, fontWeight: '800' }}>Disconnect Wallet</Text>
+              <Text style={{ color: '#F87171', fontSize: 11, fontWeight: '800' }}>Disconnect</Text>
             </Pressable>
           ) : null}
         </View>

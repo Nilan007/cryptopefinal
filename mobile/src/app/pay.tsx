@@ -124,11 +124,11 @@ export default function Pay() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen>
-        {/* Multi-Wallet Picker (Wallet 1 Navy, Wallet 2 Orange, Wallet 3 Tether Green) */}
+        {/* Multi-Wallet Picker (Up to 4 Wallets — wraps cleanly on any screen size) */}
         {walletCards.length > 0 ? (
           <View style={{ marginBottom: 14 }}>
             <Text style={{ fontWeight: '700', color: '#B4AECB', marginBottom: 8, fontSize: 13 }}>Select Wallet to Pay From</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {walletCards.map((wc) => {
                 const active = wc.slot === walletSlot;
                 const pal = SLOT_COLORS[wc.theme];
@@ -137,7 +137,7 @@ export default function Pay() {
                     key={wc.slot}
                     onPress={() => setWalletSlot(wc.slot)}
                     style={{
-                      flex: 1,
+                      width: walletCards.length <= 2 ? '48.5%' : walletCards.length === 3 ? '31.5%' : '48.5%',
                       backgroundColor: pal.bg,
                       borderRadius: 14,
                       padding: 10,
@@ -146,7 +146,7 @@ export default function Pay() {
                       opacity: active ? 1 : 0.72,
                     }}
                   >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{wc.name}</Text>
+                    <Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{wc.name}</Text>
                     <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
                       {fmtLocal(wc.totalLocal, sym)}
                     </Text>
@@ -176,10 +176,14 @@ export default function Pay() {
               <Text style={{ fontWeight: '800', color: '#E9D5FF', fontSize: 18 }}>{(resolved.name ?? '?').charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ marginLeft: 12, flex: 1 }}>
-              <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }}>{resolved.name ?? 'CryptoPe user'} ✓</Text>
-              <Text style={{ color: C.muted }}>{resolved.payId}</Text>
+              <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }} numberOfLines={1}>{resolved.name ?? 'CryptoPe user'} ✓</Text>
+              <Text style={{ color: C.muted }} numberOfLines={1}>{resolved.payId}</Text>
               <Text style={{ color: recipientMissingWallet ? '#F87171' : C.success, fontSize: 12, marginTop: 2, fontWeight: '600' }}>
-                {recipientMissingWallet ? 'Has not linked a wallet yet' : `Wallet linked: ${resolved.networks.join(' · ')}`}
+                {recipientMissingWallet
+                  ? 'Has not linked a wallet yet'
+                  : network
+                    ? `Auto-picked ${network} wallet ✓ (${resolved.networks.join(' · ')})`
+                    : `Wallets linked: ${resolved.networks.join(' · ')}`}
               </Text>
             </View>
           </Card>
