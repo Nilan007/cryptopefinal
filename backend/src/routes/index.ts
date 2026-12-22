@@ -5,7 +5,7 @@ import { forbidden, unauthorized } from '../lib/errors';
 import { getUsdToFiatRates, isAdminPhone, TOP_25_CURRENCIES } from '../lib/fiat';
 import { groqSummarize } from '../lib/groq';
 import { getMarketTicker } from '../lib/prices';
-import { one } from '../lib/db';
+import { one, q } from '../lib/db';
 import * as appVersion from '../services/appVersion';
 import * as auth from '../services/auth';
 import * as avatar from '../services/avatar';
@@ -399,6 +399,49 @@ export async function registerRoutes(app: FastifyInstance) {
     r.get('/v1/users', async (req) => {
       const query = z.object({ q: z.string().max(60).optional() }).parse(req.query);
       return { users: await users.listUsersDirectory(uid(req), query.q) };
+    });
+
+    // Permanent Contact Nicknames, Wallet Tags (Trust/Binance/MetaMask) & Hidden Contacts
+    r.get('/v1/contacts/prefs', async (req) => {
+      const rows = await q<{ contact_key: string; nickname: string | null; wallet_tag: string | null; hidden: boolean }>(
+        'SELECT contact_key, nickname, wallet_tag, hidden FROM user_contact_prefs WHERE user_id = $1',
+        [uid(req)],
+      );
+      const prefs: Record<string, { nickname?: string; walletTag?: string; hidden?: boolean }> = {};
+      for (const row of rows) {
+        prefs[row.contact_key] = {
+          ...(row.nickname ? { nickname: row.nickname } : {}),
+          ...(row.wallet_tag ? { walletTag: row.wallet_tag } : {}),
+          ...(row.hidden ? { hidden: true } : {}),
+        };
+      }
+      return { prefs };
+    });
+
+    r.patch('/v1/contacts/prefs', async (req) => {
+      const b = z
+        .object({
+          contactKey: z.string().min(2).max(160),
+          nickname: z.string().max(80).nullable().optional(),
+          walletTag: z.string().max(40).nullable().optional(),
+          hidden: z.boolean().optional(),
+        })
+        .parse(req.body);
+      const existing = await one<{ nickname: string | null; wallet_tag: string | null; hidden: boolean }>(
+        'SELECT nickname, wallet_tag, hidden FROM user_contact_prefs WHERE user_id = $1 AND contact_key = $2',
+        [uid(req), b.contactKey],
+      );
+      const nextNick = b.nickname !== undefined ? (b.nickname?.trim() || null) : (existing?.nickname ?? null);
+      const nextTag = b.walletTag !== undefined ? (b.walletTag?.trim() || null) : (existing?.wallet_tag ?? null);
+      const nextHidden = b.hidden !== undefined ? b.hidden : (existing?.hidden ?? false);
+      await q(
+        `INSERT INTO user_contact_prefs (user_id, contact_key, nickname, wallet_tag, hidden, updated_at)
+         VALUES ($1, $2, $3, $4, $5, now())
+         ON CONFLICT (user_id, contact_key)
+         DO UPDATE SET nickname = EXCLUDED.nickname, wallet_tag = EXCLUDED.wallet_tag, hidden = EXCLUDED.hidden, updated_at = now()`,
+        [uid(req), b.contactKey, nextNick, nextTag, nextHidden],
+      );
+      return { ok: true, contactKey: b.contactKey, nickname: nextNick, walletTag: nextTag, hidden: nextHidden };
     });
 
     // Crypto -> Top 25 Fiat Treasury Swaps

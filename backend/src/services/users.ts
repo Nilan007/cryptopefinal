@@ -290,9 +290,11 @@ export async function listUsersDirectory(requesterId: string, search?: string) {
     phone: string;
     country_code: string | null;
     chains: string[] | null;
+    wallet_provider: string | null;
   }>(
     `SELECT u.id, u.name, u.pay_id, u.phone, u.country_code,
-            COALESCE(array_agg(w.chain::text ORDER BY w.chain) FILTER (WHERE w.chain IS NOT NULL), ARRAY[]::text[]) AS chains
+            COALESCE(array_agg(w.chain::text ORDER BY w.chain) FILTER (WHERE w.chain IS NOT NULL), ARRAY[]::text[]) AS chains,
+            MAX(w.wallet_provider) AS wallet_provider
        FROM users u
        LEFT JOIN linked_wallets w ON w.user_id = u.id
       WHERE u.status = 'ACTIVE'
@@ -311,6 +313,7 @@ export async function listUsersDirectory(requesterId: string, search?: string) {
     phoneMasked: r.phone.length > 4 ? `${r.phone.slice(0, 3)} ••••• ${r.phone.slice(-4)}` : r.phone,
     countryCode: r.country_code ?? 'IN',
     networks: (Array.isArray(r.chains) ? r.chains : []) as Chain[],
+    walletProvider: r.wallet_provider ?? null,
   }));
 }
 

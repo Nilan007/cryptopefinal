@@ -26,6 +26,38 @@ import {
 
 const AVATAR_COLORS = ['#0284C7', '#4F46E5', '#059669', '#D97706', '#0891B2', '#7C3AED'];
 
+const NETWORK_BADGES: Record<string, { label: string; color: string; bg: string }> = {
+  BSC: { label: 'BNB · BEP20', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.16)' },
+  BNB: { label: 'BNB · BEP20', color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.16)' },
+  TRON: { label: 'TRON · TRC20', color: '#F43F5E', bg: 'rgba(244, 63, 94, 0.16)' },
+  SOL: { label: 'SOL · Solana', color: '#A855F7', bg: 'rgba(168, 85, 247, 0.18)' },
+  BTC: { label: 'BTC · Bitcoin', color: '#F97316', bg: 'rgba(249, 115, 22, 0.18)' },
+};
+
+const WALLET_TAG_OPTIONS = ['Binance', 'Trust Wallet', 'MetaMask', 'Phantom', 'OKX', 'Coinbase', 'Other'];
+
+function inferNetworkFromAddress(addr?: string): string {
+  if (!addr) return 'BSC';
+  const a = addr.trim();
+  if (/^0x[a-fA-F0-9]{40}$/.test(a)) return 'BSC';
+  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return 'TRON';
+  if (/^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(a)) return 'BTC';
+  if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return 'SOL';
+  return 'BSC';
+}
+
+function formatWalletProvider(raw?: string | null): string | null {
+  if (!raw) return null;
+  const k = raw.toLowerCase();
+  if (k.includes('binance')) return 'Binance';
+  if (k.includes('trust')) return 'Trust Wallet';
+  if (k.includes('metamask')) return 'MetaMask';
+  if (k.includes('phantom')) return 'Phantom';
+  if (k.includes('okx')) return 'OKX';
+  if (k.includes('coinbase')) return 'Coinbase';
+  return raw;
+}
+
 interface ContactEntry {
   key: string;
   kind: 'user' | 'address';
@@ -36,6 +68,7 @@ interface ContactEntry {
   meta: string;
   countryCode?: string | null;
   networks: string[];
+  detectedWallet?: string | null;
   lastTxAt?: string;
   lastAmountText?: string;
 }
@@ -48,9 +81,10 @@ export default function Contacts() {
   const [showHidden, setShowHidden] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Rename modal state
+  // Rename & Wallet Tag modal state
   const [renameTarget, setRenameTarget] = useState<ContactEntry | null>(null);
   const [renameText, setRenameText] = useState('');
+  const [walletTagText, setWalletTagText] = useState('');
 
   const load = useCallback(async (q = '') => {
     const [uRes, txRes, prefMap] = await Promise.all([
@@ -91,6 +125,7 @@ export default function Contacts() {
         meta: u.phoneMasked,
         countryCode: (u as any).countryCode,
         networks: Array.isArray(u.networks) ? u.networks : [],
+        detectedWallet: formatWalletProvider((u as any).walletProvider),
       });
     }
 
@@ -128,9 +163,9 @@ export default function Contacts() {
             address: rawAddr,
             defaultName: peer?.name || shortAddr(rawAddr),
             subtitle: peer?.payId || shortAddr(rawAddr),
-            meta: `Wallet Contact · ${tx.network ?? 'Mainnet'}`,
+            meta: `Wallet Contact`,
             countryCode: peer?.countryCode,
-            networks: tx.network ? [tx.network] : ['BSC'],
+            networks: [tx.network || inferNetworkFromAddress(rawAddr)],
             lastTxAt: tx.createdAt,
             lastAmountText: amtText,
           });
@@ -173,10 +208,11 @@ export default function Contacts() {
     const displayName = pref?.nickname?.trim() || entry.defaultName;
     Alert.alert(displayName, entry.address || entry.subtitle, [
       {
-        text: 'Rename Contact',
+        text: 'Rename / Tag Wallet',
         onPress: () => {
           setRenameTarget(entry);
           setRenameText(pref?.nickname ?? (entry.kind === 'address' ? '' : entry.defaultName));
+          setWalletTagText(pref?.walletTag ?? entry.detectedWallet ?? '');
         },
       },
       {
@@ -193,10 +229,14 @@ export default function Contacts() {
 
   const saveRename = async () => {
     if (!renameTarget) return;
-    const next = await setContactPref(renameTarget.key, { nickname: renameText.trim() || undefined });
+    const next = await setContactPref(renameTarget.key, {
+      nickname: renameText.trim() || undefined,
+      walletTag: walletTagText.trim() || undefined,
+    });
     setPrefs(next);
     setRenameTarget(null);
     setRenameText('');
+    setWalletTagText('');
   };
 
   return (
@@ -292,6 +332,9 @@ export default function Contacts() {
         renderItem={({ item: c, index }) => {
           const pref = prefs[c.key];
           const displayName = pref?.nickname?.trim() || c.defaultName;
+          const walletLabel = pref?.walletTag?.trim() || c.detectedWallet || null;
+          const primaryNet = c.networks[0] ?? inferNetworkFromAddress(c.address);
+          const netBadge = NETWORK_BADGES[primaryNet] ?? { label: primaryNet, color: C.success, bg: 'rgba(16,185,129,0.16)' };
           const color = AVATAR_COLORS[index % AVATAR_COLORS.length];
           return (
             <Pressable
@@ -300,7 +343,7 @@ export default function Contacts() {
                   ? router.push({ pathname: '/chat', params: { userId: c.userId! } })
                   : router.push({
                       pathname: '/chat',
-                      params: { address: c.address!, network: c.networks[0] ?? 'BSC' },
+                      params: { address: c.address!, network: primaryNet },
                     })
               }
               onLongPress={() => openMenu(c)}
@@ -319,30 +362,39 @@ export default function Contacts() {
                 <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600', marginTop: 1 }} numberOfLines={1}>
                   {c.subtitle}
                 </Text>
-                <Text style={{ fontSize: 11, color: C.muted, marginTop: 2 }} numberOfLines={1}>
-                  {c.lastAmountText ? `Last: ${c.lastAmountText} · ${c.meta}` : c.meta}
-                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <View style={[s.netPill, { backgroundColor: netBadge.bg }]}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '900', color: netBadge.color }}>{netBadge.label}</Text>
+                  </View>
+                  {walletLabel ? (
+                    <View style={[s.netPill, { backgroundColor: 'rgba(56, 189, 248, 0.16)' }]}>
+                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#38BDF8' }}>{walletLabel}</Text>
+                    </View>
+                  ) : null}
+                  {c.lastAmountText ? (
+                    <Text style={{ fontSize: 10.5, color: C.muted, fontWeight: '700' }} numberOfLines={1}>
+                      {c.lastAmountText}
+                    </Text>
+                  ) : null}
+                </View>
               </View>
-              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+              <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
                 <Pressable onPress={() => openMenu(c)} hitSlop={10} style={s.moreBtn}>
                   <Ionicons name="ellipsis-vertical" size={16} color={C.muted} />
                 </Pressable>
-                {c.networks.length > 0 ? (
-                  <View style={s.netPill}>
-                    <Text style={{ fontSize: 9.5, fontWeight: '800', color: C.success }}>{c.networks.join(' · ')}</Text>
-                  </View>
-                ) : null}
               </View>
             </Pressable>
           );
         }}
       />
 
-      {/* Rename Contact Modal */}
+      {/* Rename & Wallet Tag Modal (Permanently Saved to Account) */}
       <Modal visible={Boolean(renameTarget)} transparent animationType="fade" onRequestClose={() => setRenameTarget(null)}>
         <View style={s.modalBg}>
           <View style={s.modalCard}>
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 4 }}>Name This Contact</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 4 }}>
+              Name & Tag Wallet
+            </Text>
             <Text style={{ color: C.muted, fontSize: 12, marginBottom: 12 }} numberOfLines={1}>
               {renameTarget?.address || renameTarget?.subtitle}
             </Text>
@@ -354,12 +406,36 @@ export default function Contacts() {
               autoFocus
               style={s.modalInput}
             />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <Text style={{ color: C.muted, fontSize: 11, fontWeight: '800', marginTop: 12, marginBottom: 6 }}>
+              RECEIVING WALLET APP (OPTIONAL)
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {WALLET_TAG_OPTIONS.map((tag) => {
+                const active = walletTagText === tag;
+                return (
+                  <Pressable
+                    key={tag}
+                    onPress={() => setWalletTagText(active ? '' : tag)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: active ? 'rgba(139,92,246,0.28)' : 'rgba(255,255,255,0.06)',
+                      borderWidth: 1,
+                      borderColor: active ? '#A78BFA' : C.border,
+                    }}
+                  >
+                    <Text style={{ color: active ? '#FFFFFF' : C.muted, fontSize: 11, fontWeight: '800' }}>{tag}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
               <View style={{ flex: 1 }}>
                 <Button title="Cancel" variant="secondary" onPress={() => setRenameTarget(null)} />
               </View>
               <View style={{ flex: 1 }}>
-                <Button title="Save Name" onPress={saveRename} />
+                <Button title="Save Permanently" onPress={saveRename} />
               </View>
             </View>
           </View>
