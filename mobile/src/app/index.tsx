@@ -14,8 +14,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CpLogo } from '../components/ui';
-import { useAuth } from '../lib/auth';
+import { CACHED_USER_NAME_KEY, useAuth } from '../lib/auth';
 import { getSoundEffectsEnabled } from '../lib/sound';
 
 const SPLASH_AUDIO = require('../../assets/audio/splash_signature.m4a');
@@ -27,7 +28,8 @@ const LETTER_ANIM_MS = 280;
  * at a space onto 2 centered lines if it still exceeds available width. Never truncates with "...".
  */
 function layoutFullName(rawName: string, maxWidth: number): { lines: string[]; fontSize: number } {
-  const clean = rawName.trim().replace(/\s+/g, ' ') || 'CryptoPe Member';
+  const clean = rawName.trim().replace(/\s+/g, ' ');
+  if (!clean) return { lines: [], fontSize: 22 };
   const safeW = Math.max(220, maxWidth - 48);
 
   // Try single line from 26px down to 15px
@@ -103,6 +105,18 @@ export default function BrandedSplash() {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [arrowVisible, setArrowVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [cachedName, setCachedName] = useState<string | null>(null);
+  const [nameHydrated, setNameHydrated] = useState(false);
+
+  // Immediately hydrate that specific user's cached full name (<5ms) so Splash always shows THEIR name
+  useEffect(() => {
+    AsyncStorage.getItem(CACHED_USER_NAME_KEY)
+      .then((n) => {
+        if (n?.trim()) setCachedName(n.trim());
+      })
+      .catch(() => undefined)
+      .finally(() => setNameHydrated(true));
+  }, []);
 
   const loadingRef = useRef(loading);
   const loggedInRef = useRef(loggedIn);
@@ -117,11 +131,13 @@ export default function BrandedSplash() {
   const brandLetters = useMemo(() => 'CryptoPe'.split(''), []);
   const welcomeLetters = useMemo(() => 'WELCOME BACK'.split(''), []);
 
-  // Wait briefly if auth hasn't resolved, otherwise use user's real full name
+  // Unique per-user full name (from live profile or <5ms AsyncStorage cache for that logged-in user)
   const displayName = useMemo(() => {
-    const n = profile?.name?.trim();
-    return n && n.length > 0 ? n : 'CryptoPe Member';
-  }, [profile?.name]);
+    const live = profile?.name?.trim();
+    if (live) return live;
+    if (cachedName) return cachedName;
+    return '';
+  }, [profile?.name, cachedName]);
 
   const nameLayout = useMemo(() => layoutFullName(displayName, screenW), [displayName, screenW]);
   const flatNameChars = useMemo(
@@ -171,6 +187,7 @@ export default function BrandedSplash() {
   }, [rootOpacity]);
 
   useEffect(() => {
+    if (!nameHydrated) return;
     let player: ReturnType<typeof createAudioPlayer> | null = null;
     let cancelled = false;
     let nudgeLoop: Animated.CompositeAnimation | null = null;
@@ -391,6 +408,7 @@ export default function BrandedSplash() {
     logoOpacity,
     logoScale,
     nameAnims,
+    nameHydrated,
     taglineOpacity,
     welcomeAnims,
     welcomeLetters.length,
@@ -445,66 +463,68 @@ export default function BrandedSplash() {
         </View>
 
         {/* Layer 6: Floating Welcome Text — NO card, NO avatar, NO box, centered 78px above bottom */}
-        <View style={s.welcomeWrap}>
-          {/* 6a) "WELCOME BACK": 13px, letter-spacing 5px, lavender #A78BFA */}
-          <View style={s.flagRow}>
-            {welcomeLetters.map((ch, idx) => (
-              <FlagLetter
-                key={`w-${idx}`}
-                char={ch}
-                progress={welcomeAnims[idx]}
-                style={s.welcomeLetter}
-              />
-            ))}
-          </View>
+        {displayName ? (
+          <View style={s.welcomeWrap}>
+            {/* 6a) "WELCOME BACK": 13px, letter-spacing 5px, lavender #A78BFA */}
+            <View style={s.flagRow}>
+              {welcomeLetters.map((ch, idx) => (
+                <FlagLetter
+                  key={`w-${idx}`}
+                  char={ch}
+                  progress={welcomeAnims[idx]}
+                  style={s.welcomeLetter}
+                />
+              ))}
+            </View>
 
-          {/* 6b) User's FULL NAME: white, bold, 8px below, auto-fit 26px->15px or 2 centered lines, never "..." */}
-          <View style={{ marginTop: 8, alignItems: 'center' }}>
-            {nameLayout.lines.map((line, lIdx) => {
-              const chars = line.split('');
-              return (
-                <View key={`nl-${lIdx}`} style={s.flagRow}>
-                  {chars.map((ch, cIdx) => {
-                    const anim = nameAnims[flatCursor++] ?? new Animated.Value(1);
-                    return (
-                      <FlagLetter
-                        key={`n-${lIdx}-${cIdx}`}
-                        char={ch}
-                        progress={anim}
-                        style={[
-                          s.nameLetter,
-                          {
-                            fontSize: nameLayout.fontSize,
-                            lineHeight: Math.round(nameLayout.fontSize * 1.24),
-                          },
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-              );
-            })}
-          </View>
+            {/* 6b) User's FULL NAME: white, bold, 8px below, auto-fit 26px->15px or 2 centered lines, never "..." */}
+            <View style={{ marginTop: 8, alignItems: 'center' }}>
+              {nameLayout.lines.map((line, lIdx) => {
+                const chars = line.split('');
+                return (
+                  <View key={`nl-${lIdx}`} style={s.flagRow}>
+                    {chars.map((ch, cIdx) => {
+                      const anim = nameAnims[flatCursor++] ?? new Animated.Value(1);
+                      return (
+                        <FlagLetter
+                          key={`n-${lIdx}-${cIdx}`}
+                          char={ch}
+                          progress={anim}
+                          style={[
+                            s.nameLetter,
+                            {
+                              fontSize: nameLayout.fontSize,
+                              lineHeight: Math.round(nameLayout.fontSize * 1.24),
+                            },
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                );
+              })}
+            </View>
 
-          {/* 6c) ARROW: 44px circle, thin lavender border, right-arrow icon, 18px below name */}
-          <Animated.View
-            style={{
-              marginTop: 18,
-              opacity: arrowOpacity,
-              transform: [{ translateX: reduceMotion ? 0 : Animated.add(arrowSlideX, arrowNudgeX) }],
-            }}
-          >
-            <Pressable
-              onPress={goNext}
-              accessibilityRole="button"
-              accessibilityLabel="Continue to home"
-              hitSlop={14}
-              style={({ pressed }) => [s.arrowCircle, pressed && { opacity: 0.75, transform: [{ scale: 0.94 }] }]}
+            {/* 6c) ARROW: 44px circle, thin lavender border, right-arrow icon, 18px below name */}
+            <Animated.View
+              style={{
+                marginTop: 18,
+                opacity: arrowOpacity,
+                transform: [{ translateX: reduceMotion ? 0 : Animated.add(arrowSlideX, arrowNudgeX) }],
+              }}
             >
-              <Ionicons name="arrow-forward" size={20} color="#E9D5FF" />
-            </Pressable>
-          </Animated.View>
-        </View>
+              <Pressable
+                onPress={goNext}
+                accessibilityRole="button"
+                accessibilityLabel="Continue to home"
+                hitSlop={14}
+                style={({ pressed }) => [s.arrowCircle, pressed && { opacity: 0.75, transform: [{ scale: 0.94 }] }]}
+              >
+                <Ionicons name="arrow-forward" size={20} color="#E9D5FF" />
+              </Pressable>
+            </Animated.View>
+          </View>
+        ) : null}
       </Animated.View>
     </Pressable>
   );

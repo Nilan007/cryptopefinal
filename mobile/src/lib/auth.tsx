@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, Profile, setSessionExpiredHandler } from './api';
 import { clearTokens, disableBiometricPin, getDeviceId, getTokens, saveTokens } from './storage';
+
+export const CACHED_USER_NAME_KEY = 'cpay_last_user_name_v1';
 
 type State = { loading: boolean; loggedIn: boolean; profile: Profile | null };
 
@@ -19,6 +22,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const reloadProfile = useCallback(async () => {
     try {
       const profile = await api.get<Profile>('/v1/me');
+      if (profile?.name?.trim()) {
+        AsyncStorage.setItem(CACHED_USER_NAME_KEY, profile.name.trim()).catch(() => undefined);
+      }
       setState({ loading: false, loggedIn: true, profile });
       return profile;
     } catch {
@@ -28,7 +34,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setState({ loading: false, loggedIn: false, profile: null }));
+    setSessionExpiredHandler(() => {
+      AsyncStorage.removeItem(CACHED_USER_NAME_KEY).catch(() => undefined);
+      setState({ loading: false, loggedIn: false, profile: null });
+    });
     (async () => {
       const { refresh } = await getTokens();
       if (!refresh) return setState({ loading: false, loggedIn: false, profile: null });
@@ -57,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await api.post('/v1/auth/logout').catch(() => undefined);
     await clearTokens();
     await disableBiometricPin();
+    await AsyncStorage.removeItem(CACHED_USER_NAME_KEY).catch(() => undefined);
     setState({ loading: false, loggedIn: false, profile: null });
   }, []);
 
