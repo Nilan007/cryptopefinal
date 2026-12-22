@@ -166,9 +166,9 @@ export default function AdminGoldPanel() {
             <Ionicons name="arrow-back" size={20} color="#fff" />
           </Pressable>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '900' }}>Admin · 24K Gold</Text>
+            <Text style={{ color: '#fff', fontSize: 17, fontWeight: '900' }}>Admin · XAUt Investment</Text>
             <Text style={{ color: '#FDE047', fontSize: 11, fontWeight: '700' }}>
-              {dash?.enabled ? '● GOLD LIVE' : '○ GOLD OFF'} · {dash?.buyingPaused ? 'BUY PAUSED' : 'BUY OPEN'}
+              {dash?.enabled ? '● XAUt LIVE' : '○ XAUt OFF'} · {dash?.buyingPaused ? 'BUY PAUSED' : 'BUY OPEN'}
             </Text>
           </View>
           <Pressable onPress={() => Linking.openURL(`${API_URL}/v1/admin/gold/export.csv`)} style={s.csvBtn}>
@@ -207,18 +207,18 @@ export default function AdminGoldPanel() {
         {/* Dashboard KPIs */}
         <View style={s.kpiGrid}>
           <View style={s.kpi}>
-            <Text style={s.kpiLabel}>Gold Owed</Text>
-            <Text style={s.kpiVal}>{(dash?.goldOwedGrams ?? 0).toFixed(4)} g</Text>
+            <Text style={s.kpiLabel}>XAUt Owed</Text>
+            <Text style={s.kpiVal}>{Number(dash?.xautOwed ?? 0).toFixed(6)} XAUt</Text>
           </View>
           <View style={s.kpi}>
-            <Text style={s.kpiLabel}>Physical Held</Text>
-            <Text style={s.kpiVal}>{(dash?.physicalGoldHeldGrams ?? 0).toFixed(4)} g</Text>
+            <Text style={s.kpiLabel}>Treasury XAUt Held</Text>
+            <Text style={s.kpiVal}>{Number(dash?.xautHeld ?? 0).toFixed(6)} XAUt</Text>
           </View>
           <View style={s.kpi}>
             <Text style={s.kpiLabel}>Difference</Text>
-            <Text style={[s.kpiVal, { color: (dash?.differenceGrams ?? 0) >= 0 ? C.success : C.danger }]}>
-              {(dash?.differenceGrams ?? 0) >= 0 ? '+' : ''}
-              {(dash?.differenceGrams ?? 0).toFixed(4)} g
+            <Text style={[s.kpiVal, { color: (dash?.differenceXaut ?? 0) >= 0 ? C.success : C.danger }]}>
+              {(dash?.differenceXaut ?? 0) >= 0 ? '+' : ''}
+              {Number(dash?.differenceXaut ?? 0).toFixed(6)} XAUt
             </Text>
           </View>
           <View style={s.kpi}>
@@ -251,11 +251,16 @@ export default function AdminGoldPanel() {
                 <Text style={s.statusPill}>{d.status}</Text>
               </View>
               <Text style={{ color: '#FDE047', fontWeight: '800', marginTop: 6 }}>
-                {(Number(d.quoted_gold_ug) / 1000).toFixed(3)} mg · {d.expected_coin_amount} {d.coin} ({d.network}) ·{' '}
+                {Number(d.xaut_units ?? Number(d.quoted_gold_ug) / 31_103_476.8).toFixed(6)} XAUt · {d.expected_coin_amount} {d.coin} ({d.network}) ·{' '}
                 {d.currency_code} {d.local_amount}
               </Text>
               <Text style={s.meta}>From: {shortAddr(d.sending_address)} → To: {shortAddr(d.receiving_address)}</Text>
-              <Text style={s.meta}>Payout: {shortAddr(d.payout_address)}</Text>
+              <Text style={s.meta} selectable>User Crypto Addr: {d.payout_address}</Text>
+              {d.payout_upi ? (
+                <Text style={[s.meta, { color: '#38BDF8', fontWeight: '700' }]} selectable>
+                  User UPI ID: {d.payout_upi}
+                </Text>
+              ) : null}
               <Text style={s.meta} selectable>TxHash: {d.tx_hash}</Text>
               {d.onchain_message ? (
                 <Text style={{ color: d.onchain_verified ? C.success : '#FBBF24', fontSize: 11, marginTop: 4, fontWeight: '700' }}>
@@ -299,9 +304,17 @@ export default function AdminGoldPanel() {
                 <Text style={s.statusPill}>{r.status}</Text>
               </View>
               <Text style={{ color: '#34D399', fontWeight: '800', marginTop: 6 }}>
-                {(Number(r.gold_ug) / 1000).toFixed(3)} mg → {r.payable_coin_amount} {r.coin} ({r.network})
+                {Number(r.xaut_units ?? Number(r.gold_ug) / 31_103_476.8).toFixed(6)} XAUt (+{Number(r.yield_xaut ?? 0).toFixed(6)} Yield) → {r.payable_coin_amount} {r.coin} ({r.network})
               </Text>
-              <Text style={s.meta} selectable>Payout Address: {r.payout_address}</Text>
+              <Text style={[s.meta, { color: '#FDE047', fontWeight: '700' }]}>
+                Held: {r.days_held ?? 0} days · Tier APY: {Number(r.apy_pct ?? Number(r.apy_bps ?? 0) / 100).toFixed(2)}% · Net: {r.currency_code} {r.net_local}
+              </Text>
+              <Text style={s.meta} selectable>Payout Crypto Addr: {r.payout_address}</Text>
+              {r.payout_upi ? (
+                <Text style={[s.meta, { color: '#38BDF8', fontWeight: '700' }]} selectable>
+                  Payout UPI ID: {r.payout_upi}
+                </Text>
+              ) : null}
               {r.payout_tx_hash ? <Text style={s.meta}>Paid Tx: {r.payout_tx_hash}</Text> : null}
 
               {!['PAID', 'REJECTED'].includes(r.status) ? (

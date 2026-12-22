@@ -727,7 +727,7 @@ export default function Home() {
               </Pressable>
               <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
                 <Icon2D name="gold" size={56} />
-                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>XAUt Gold</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
                 <Icon2D name="invest" size={56} />

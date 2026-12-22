@@ -453,6 +453,7 @@ export async function registerRoutes(app: FastifyInstance) {
           network: z.enum(['BSC', 'TRON']),
           localAmount: z.coerce.number().positive().optional(),
           milligrams: z.coerce.number().positive().optional(),
+          xautUnits: z.coerce.number().positive().optional(),
         })
         .parse(req.body);
       return gold.createGoldQuote(uid(req), b);
@@ -465,6 +466,7 @@ export async function registerRoutes(app: FastifyInstance) {
           txHash: z.string().min(16).max(160),
           sendingAddress: z.string().min(16).max(120),
           payoutAddress: z.string().min(16).max(120),
+          payoutUpi: z.string().max(120).optional(),
           screenshotBase64: z.string().optional(),
           idempotencyKey: z.string().max(80).optional(),
         })
@@ -486,7 +488,10 @@ export async function registerRoutes(app: FastifyInstance) {
       const b = z
         .object({
           lotId: z.string().uuid(),
-          milligrams: z.coerce.number().positive(),
+          milligrams: z.coerce.number().positive().optional(),
+          xautUnits: z.coerce.number().positive().optional(),
+          payoutAddress: z.string().min(16).max(120).optional(),
+          payoutUpi: z.string().max(120).optional(),
           pin: z.string().optional(),
           idempotencyKey: z.string().max(80).optional(),
         })

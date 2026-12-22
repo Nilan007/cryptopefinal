@@ -3,7 +3,7 @@ import { adapter } from '../chains';
 import { config } from '../config';
 import { one, q, tx } from '../lib/db';
 import { badRequest, conflict, notFound } from '../lib/errors';
-import { getGoldSettings, UG_PER_GRAM, UG_PER_MG } from './gold';
+import { getGoldSettings, UG_PER_GRAM, UG_PER_MG, ugToXaut } from './gold';
 
 const TRANSFER_TOPIC = ethers.id('Transfer(address,address,uint256)');
 
@@ -37,9 +37,12 @@ export async function getGoldAdminDashboard() {
     buyingPaused: settings.buying_paused,
     goldOwedGrams: owedUg / UG_PER_GRAM,
     goldOwedMg: owedUg / UG_PER_MG,
+    xautOwed: ugToXaut(owedUg),
     physicalGoldHeldGrams: heldUg / UG_PER_GRAM,
     physicalGoldHeldMg: heldUg / UG_PER_MG,
+    xautHeld: ugToXaut(heldUg),
     differenceGrams: diffUg / UG_PER_GRAM,
+    differenceXaut: ugToXaut(diffUg),
     underBackedAlert: heldUg < owedUg,
     pendingDeposits: Number(pendingDep?.c ?? 0),
     pendingRedemptions: Number(pendingRdm?.c ?? 0),
@@ -51,11 +54,11 @@ export async function getGoldAdminDashboard() {
 export async function listGoldDepositsAdmin(status?: string) {
   const rows =
     status && status !== 'ALL'
-      ? await q(
+      ? await q<any>(
           `SELECT d.id, d.cpay_gold_id, d.country_code, d.currency_code, d.coin, d.network,
                   d.expected_coin_amount, d.received_coin_amount, d.local_amount, d.quoted_price_per_g,
                   d.quoted_gold_ug, d.recalculated_gold_ug, d.user_accepted_recalc,
-                  d.sending_address, d.receiving_address, d.payout_address, d.tx_hash,
+                  d.sending_address, d.receiving_address, d.payout_address, d.payout_upi, d.tx_hash,
                   (d.screenshot_data IS NOT NULL) AS has_screenshot,
                   d.onchain_verified, d.onchain_confirmations, d.onchain_contract, d.onchain_message,
                   d.status, d.reject_reason, d.created_at,
@@ -64,11 +67,11 @@ export async function listGoldDepositsAdmin(status?: string) {
             WHERE d.status = $1 ORDER BY d.created_at DESC LIMIT 100`,
           [status],
         )
-      : await q(
+      : await q<any>(
           `SELECT d.id, d.cpay_gold_id, d.country_code, d.currency_code, d.coin, d.network,
                   d.expected_coin_amount, d.received_coin_amount, d.local_amount, d.quoted_price_per_g,
                   d.quoted_gold_ug, d.recalculated_gold_ug, d.user_accepted_recalc,
-                  d.sending_address, d.receiving_address, d.payout_address, d.tx_hash,
+                  d.sending_address, d.receiving_address, d.payout_address, d.payout_upi, d.tx_hash,
                   (d.screenshot_data IS NOT NULL) AS has_screenshot,
                   d.onchain_verified, d.onchain_confirmations, d.onchain_contract, d.onchain_message,
                   d.status, d.reject_reason, d.created_at,
@@ -76,7 +79,12 @@ export async function listGoldDepositsAdmin(status?: string) {
              FROM gold_deposits d JOIN users u ON u.id = d.user_id
             ORDER BY d.created_at DESC LIMIT 100`,
         );
-  return { items: rows };
+  return {
+    items: rows.map((r) => ({
+      ...r,
+      xaut_units: ugToXaut(Number(r.recalculated_gold_ug ?? r.quoted_gold_ug ?? 0)),
+    })),
+  };
 }
 
 /**
@@ -233,18 +241,18 @@ export async function reviewGoldDepositAdmin(
       [depositId, adminUserId],
     );
     await c.query(
-      `INSERT INTO gold_lots (user_id, deposit_id, coin, network, payout_address, original_gold_ug, remaining_gold_ug, invested_local, currency_code)
-       VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8)
+      `INSERT INTO gold_lots (user_id, deposit_id, coin, network, payout_address, payout_upi, original_gold_ug, remaining_gold_ug, invested_local, currency_code)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9)
        ON CONFLICT (deposit_id) DO NOTHING`,
-      [dep.user_id, dep.id, dep.coin, dep.network, dep.payout_address, creditUg, dep.local_amount, dep.currency_code],
+      [dep.user_id, dep.id, dep.coin, dep.network, dep.payout_address, dep.payout_upi ?? null, creditUg, dep.local_amount, dep.currency_code],
     );
     await c.query(
       `INSERT INTO gold_ledger (user_id, entry_type, delta_ug, ref_type, ref_id, note, created_by)
-       VALUES ($1, 'BUY_CREDIT', $2, 'gold_deposit', $3, 'Approved gold purchase', $4)
+       VALUES ($1, 'BUY_CREDIT', $2, 'gold_deposit', $3, 'Approved XAUt purchase', $4)
        ON CONFLICT (entry_type, ref_type, ref_id) DO NOTHING`,
       [dep.user_id, creditUg, dep.id, adminUserId],
     );
-    return { id: dep.id, status: 'APPROVED', creditedMg: creditUg / UG_PER_MG, alreadyProcessed: false };
+    return { id: dep.id, status: 'APPROVED', creditedMg: creditUg / UG_PER_MG, creditedXaut: ugToXaut(creditUg), alreadyProcessed: false };
   });
 
   await logAdminAudit(adminUserId, `gold.deposit.${decision.toLowerCase()}`, 'gold_deposit', depositId, { reason, ...result }, ip);
@@ -254,18 +262,25 @@ export async function reviewGoldDepositAdmin(
 export async function listGoldRedemptionsAdmin(status?: string) {
   const rows =
     status && status !== 'ALL'
-      ? await q(
+      ? await q<any>(
           `SELECT r.*, u.name AS user_name, u.pay_id AS user_pay_id, u.phone AS user_phone
              FROM gold_redemptions r JOIN users u ON u.id = r.user_id
             WHERE r.status = $1 ORDER BY r.created_at DESC LIMIT 100`,
           [status],
         )
-      : await q(
+      : await q<any>(
           `SELECT r.*, u.name AS user_name, u.pay_id AS user_pay_id, u.phone AS user_phone
              FROM gold_redemptions r JOIN users u ON u.id = r.user_id
             ORDER BY r.created_at DESC LIMIT 100`,
         );
-  return { items: rows };
+  return {
+    items: rows.map((r) => ({
+      ...r,
+      xaut_units: ugToXaut(Number(r.gold_ug ?? 0)),
+      yield_xaut: ugToXaut(Number(r.yield_ug ?? 0)),
+      apy_pct: Number(r.apy_bps ?? 0) / 100,
+    })),
+  };
 }
 
 /**

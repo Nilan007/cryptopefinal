@@ -9,6 +9,41 @@ import { verifyPin } from './auth';
 export const TROY_OZ_GRAMS = 31.1034768;
 export const UG_PER_MG = 1_000;
 export const UG_PER_GRAM = 1_000_000;
+export const UG_PER_XAUT = TROY_OZ_GRAMS * UG_PER_GRAM; // 1 XAUt = 1 troy oz of 24K gold
+
+export function ugToXaut(ug: number): number {
+  return Math.round((ug / UG_PER_XAUT) * 1e6) / 1e6;
+}
+
+export function xautToUg(units: number): number {
+  return Math.floor(units * UG_PER_XAUT);
+}
+
+/**
+ * Tiered Daily APY Yield for XAUt Holdings:
+ * - < 60 days: 0% APY (principal only if redeemed early)
+ * - 60 to 359 days: 4.99% APY (calculated daily)
+ * - 360+ days: 8.99% APY (calculated daily)
+ */
+export function computeLotYield(principalUg: number, createdAt: string | Date) {
+  const msHeld = Math.max(0, Date.now() - new Date(createdAt).getTime());
+  const daysHeld = Math.floor(msHeld / 86_400_000);
+  const apyBps = daysHeld >= 360 ? 899 : daysHeld >= 60 ? 499 : 0;
+  const yieldUg = apyBps > 0 ? Math.floor((principalUg * apyBps * daysHeld) / (10_000 * 365)) : 0;
+  const nextTierDays = daysHeld < 60 ? 60 - daysHeld : daysHeld < 360 ? 360 - daysHeld : 0;
+  const nextTierApy = daysHeld < 60 ? 4.99 : 8.99;
+  return {
+    daysHeld,
+    apyBps,
+    apyPct: apyBps / 100,
+    yieldUg,
+    yieldXaut: ugToXaut(yieldUg),
+    totalUg: principalUg + yieldUg,
+    totalXaut: ugToXaut(principalUg + yieldUg),
+    nextTierDays,
+    nextTierApy,
+  };
+}
 
 export type GoldCoin = 'BNB' | 'USDT';
 export type GoldNetwork = 'BSC' | 'TRON';
@@ -49,10 +84,15 @@ function formatGoldId(prefix: 'GLD' | 'RDM'): string {
   return `${prefix}${stamp}${rnd}`;
 }
 
+let lastXautMeta: { change1h: number; change24h: number; logo: string } = {
+  change1h: 0,
+  change24h: 0,
+  logo: 'https://coin-images.coingecko.com/coins/images/10481/large/Tether_Gold.png',
+};
+
 /**
- * Fetches live 24K XAU/USD price from licensed server-side API (GoldAPI.io / Metals.dev).
- * NEVER returns a fake price. If feed fails or key is missing, returns latest DB price
- * with `stale: true` and pauses buying automatically when older than `price_max_age_seconds`.
+ * Fetches live Tether Gold (XAUt / USD) price from CoinGecko (1 XAUt = 1 troy oz of 24K gold).
+ * Falls back to licensed GoldAPI or latest DB snapshot. NEVER invents a fake price.
  */
 export async function fetchAndStoreLiveGoldPrice(): Promise<{
   xauUsdPerOz: number | null;
@@ -60,6 +100,9 @@ export async function fetchAndStoreLiveGoldPrice(): Promise<{
   fetchedAt: string | null;
   source: string;
   stale: boolean;
+  change1h: number;
+  change24h: number;
+  logo: string;
 }> {
   const settings = await getGoldSettings();
   const maxAgeMs = Math.max(60, settings.price_max_age_seconds) * 1000;
@@ -76,10 +119,54 @@ export async function fetchAndStoreLiveGoldPrice(): Promise<{
       fetchedAt: latest.fetched_at,
       source: latest.source,
       stale: false,
+      ...lastXautMeta,
     };
   }
 
-  // Try live licensed API if server key is configured
+  // Primary: Live Tether Gold (XAUt) market price from CoinGecko
+  try {
+    const cgHeaders: Record<string, string> = config.COINGECKO_API_KEY
+      ? { 'x-cg-demo-api-key': config.COINGECKO_API_KEY }
+      : {};
+    const res = await fetch(
+      'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=tether-gold&price_change_percentage=1h,24h',
+      { headers: cgHeaders, signal: AbortSignal.timeout(5000) },
+    );
+    if (res.ok) {
+      const arr = (await res.json()) as {
+        current_price?: number;
+        price_change_percentage_1h_in_currency?: number | null;
+        price_change_percentage_24h?: number | null;
+        image?: string;
+      }[];
+      const xaut = arr[0];
+      const xautUsd = Number(xaut?.current_price ?? 0);
+      if (xautUsd > 500) {
+        const usdPerG = xautUsd / TROY_OZ_GRAMS;
+        lastXautMeta = {
+          change1h: Math.round(((xaut?.price_change_percentage_1h_in_currency ?? 0) + Number.EPSILON) * 100) / 100,
+          change24h: Math.round(((xaut?.price_change_percentage_24h ?? 0) + Number.EPSILON) * 100) / 100,
+          logo: xaut?.image || lastXautMeta.logo,
+        };
+        const inserted = await one<{ fetched_at: string }>(
+          'INSERT INTO gold_prices (source, xau_usd_per_oz, usd_per_gram_24k) VALUES ($1, $2, $3) RETURNING fetched_at',
+          ['coingecko-xaut', xautUsd.toFixed(6), usdPerG.toFixed(6)],
+        );
+        return {
+          xauUsdPerOz: xautUsd,
+          usdPerGram24k: usdPerG,
+          fetchedAt: inserted!.fetched_at,
+          source: 'coingecko-xaut',
+          stale: false,
+          ...lastXautMeta,
+        };
+      }
+    }
+  } catch {
+    /* fall through to GoldAPI / DB */
+  }
+
+  // Secondary: GoldAPI if configured
   if (config.GOLD_API_KEY) {
     try {
       const res = await fetch(config.GOLD_API_URL, {
@@ -104,6 +191,7 @@ export async function fetchAndStoreLiveGoldPrice(): Promise<{
             fetchedAt: inserted!.fetched_at,
             source: settings.price_source,
             stale: false,
+            ...lastXautMeta,
           };
         }
       }
@@ -120,6 +208,7 @@ export async function fetchAndStoreLiveGoldPrice(): Promise<{
       fetchedAt: latest.fetched_at,
       source: latest.source,
       stale: ageMs > maxAgeMs,
+      ...lastXautMeta,
     };
   }
 
@@ -129,6 +218,7 @@ export async function fetchAndStoreLiveGoldPrice(): Promise<{
     fetchedAt: null,
     source: settings.price_source,
     stale: true,
+    ...lastXautMeta,
   };
 }
 
@@ -193,13 +283,18 @@ export async function getLiveGoldOverview(userId: string, countryOverride?: stri
   let buyPricePerMgLocal: number | null = null;
   let sellPricePerGramLocal: number | null = null;
   let sellPricePerMgLocal: number | null = null;
+  let xautBuyPriceLocal: number | null = null;
+  let xautSellPriceLocal: number | null = null;
 
-  if (price.usdPerGram24k !== null) {
+  if (price.usdPerGram24k !== null && price.xauUsdPerOz !== null) {
     const baseLocalPerG = price.usdPerGram24k * fxRate;
+    const baseLocalPerXaut = price.xauUsdPerOz * fxRate;
     buyPricePerGramLocal = Math.round(baseLocalPerG * (1 + buyMarginBps / 10_000) * 100) / 100;
     buyPricePerMgLocal = Math.round((buyPricePerGramLocal / 1000) * 10000) / 10000;
     sellPricePerGramLocal = Math.round(baseLocalPerG * (1 - sellMarginBps / 10_000) * 100) / 100;
     sellPricePerMgLocal = Math.round((sellPricePerGramLocal / 1000) * 10000) / 10000;
+    xautBuyPriceLocal = Math.round(baseLocalPerXaut * (1 + buyMarginBps / 10_000) * 100) / 100;
+    xautSellPriceLocal = Math.round(baseLocalPerXaut * (1 - sellMarginBps / 10_000) * 100) / 100;
   }
 
   const buyingAvailable =
@@ -210,18 +305,18 @@ export async function getLiveGoldOverview(userId: string, countryOverride?: stri
     buyPricePerGramLocal !== null;
 
   const pauseReason = !settings.enabled
-    ? 'Gold investment is currently disabled by administrator.'
+    ? 'XAUt investment is currently disabled by administrator.'
     : settings.buying_paused
-      ? 'Gold buying is temporarily paused by administrator.'
+      ? 'XAUt buying is temporarily paused by administrator.'
       : !countryEnabled
-        ? `Gold buying is currently not enabled in ${countryCode}.`
+        ? `XAUt buying is currently not enabled in ${countryCode}.`
         : price.stale || buyPricePerGramLocal === null
-          ? 'Live gold price feed is stale or unavailable. Buying is automatically paused for your safety.'
+          ? 'Live XAUt price feed is temporarily unavailable. Buying is paused for your safety.'
           : null;
 
-  const quickInrPresets = [10, 50, 100, 500];
+  const quickInrPresets = [500, 1000, 5000, 10000];
   const quickAmounts = quickInrPresets.map((inrAmt) =>
-    currency.code === 'INR' ? inrAmt : Math.max(0.1, Math.round(((inrAmt / inrRate) * fxRate) * 100) / 100),
+    currency.code === 'INR' ? inrAmt : Math.max(1, Math.round(((inrAmt / inrRate) * fxRate) * 100) / 100),
   );
 
   const chart = historyRows
@@ -229,6 +324,7 @@ export async function getLiveGoldOverview(userId: string, countryOverride?: stri
     .map((r) => ({
       time: r.fetched_at,
       pricePerGram: Math.round(Number(r.usd_per_gram_24k) * fxRate * 100) / 100,
+      pricePerXaut: Math.round(Number(r.usd_per_gram_24k) * TROY_OZ_GRAMS * fxRate * 100) / 100,
     }));
 
   return {
@@ -243,6 +339,17 @@ export async function getLiveGoldOverview(userId: string, countryOverride?: stri
     lastUpdatedAt: price.fetchedAt,
     priceSource: price.source,
     xauUsdPerOz: price.xauUsdPerOz,
+    xautUsd: price.xauUsdPerOz,
+    xautBuyPriceLocal,
+    xautSellPriceLocal,
+    xautChange1h: price.change1h,
+    xautChange24h: price.change24h,
+    xautLogo: price.logo,
+    apyTiers: [
+      { label: '< 60 Days', apyPct: 0, note: 'Principal only (no interest)' },
+      { label: '60 – 359 Days', apyPct: 4.99, note: '4.99% APY calculated daily' },
+      { label: '360+ Days', apyPct: 8.99, note: '8.99% APY calculated daily' },
+    ],
     buyPricePerGramLocal,
     buyPricePerMgLocal,
     sellPricePerGramLocal,
@@ -279,14 +386,15 @@ export async function createGoldQuote(
     network: GoldNetwork;
     localAmount?: number;
     milligrams?: number;
+    xautUnits?: number;
   },
 ) {
   const overview = await getLiveGoldOverview(userId, input.countryCode);
-  if (!overview.buyingAvailable || !overview.buyPricePerGramLocal || !overview.xauUsdPerOz) {
-    throw badRequest('GOLD_BUY_PAUSED', overview.pauseReason ?? 'Gold buying is currently unavailable');
+  if (!overview.buyingAvailable || !overview.buyPricePerGramLocal || !overview.xauUsdPerOz || !overview.xautBuyPriceLocal) {
+    throw badRequest('GOLD_BUY_PAUSED', overview.pauseReason ?? 'XAUt buying is currently unavailable');
   }
   if (!overview.termsAccepted) {
-    throw badRequest('TERMS_REQUIRED', 'Please accept the Gold Risk, Fees & Terms disclosure first.');
+    throw badRequest('TERMS_REQUIRED', 'Please accept the XAUt Investment Terms & Yield disclosure first.');
   }
   if (input.coin === 'BNB' && input.network !== 'BSC') {
     throw badRequest('INVALID_NETWORK', 'BNB is only supported on BSC (BEP20)');
@@ -300,7 +408,9 @@ export async function createGoldQuote(
 
   const taxMultiplier = 1 + overview.taxPct / 100;
   let localAmount = Number(input.localAmount ?? 0);
-  if ((!localAmount || localAmount <= 0) && input.milligrams && input.milligrams > 0) {
+  if ((!localAmount || localAmount <= 0) && input.xautUnits && input.xautUnits > 0) {
+    localAmount = Math.round(input.xautUnits * overview.xautBuyPriceLocal * taxMultiplier * 100) / 100;
+  } else if ((!localAmount || localAmount <= 0) && input.milligrams && input.milligrams > 0) {
     localAmount = Math.round((input.milligrams / 1000) * overview.buyPricePerGramLocal * taxMultiplier * 100) / 100;
   }
   if (!Number.isFinite(localAmount) || localAmount < overview.minLocal) {
@@ -379,9 +489,11 @@ export async function createGoldQuote(
     taxPct: overview.taxPct,
     marginPct: overview.buyMarginPct,
     pricePerGramLocal: overview.buyPricePerGramLocal,
+    xautBuyPriceLocal: overview.xautBuyPriceLocal,
     goldUg,
     goldMg: goldUg / UG_PER_MG,
     goldGrams: goldUg / UG_PER_GRAM,
+    xautUnits: ugToXaut(goldUg),
     coinAmount: coinAmount.toFixed(input.coin === 'USDT' ? 4 : 6),
     estNetworkFeeUsd,
     highFeeWarning,
@@ -398,6 +510,7 @@ export async function submitGoldDeposit(
     txHash: string;
     sendingAddress: string;
     payoutAddress: string;
+    payoutUpi?: string;
     screenshotBase64?: string;
     idempotencyKey?: string;
   },
@@ -427,6 +540,7 @@ export async function submitGoldDeposit(
 
   const isExpired = new Date(quote.expires_at).getTime() < Date.now();
   const initialStatus = isExpired ? 'EXPIRED' : 'SUBMITTED';
+  const upiClean = input.payoutUpi?.trim() || null;
 
   try {
     const deposit = await tx(async (c) => {
@@ -439,9 +553,9 @@ export async function submitGoldDeposit(
         `INSERT INTO gold_deposits (
           cpay_gold_id, quote_id, user_id, country_code, currency_code, coin, network,
           expected_coin_amount, local_amount, quoted_price_per_g, quoted_gold_ug,
-          sending_address, receiving_address, payout_address, tx_hash,
+          sending_address, receiving_address, payout_address, payout_upi, tx_hash,
           screenshot_data, screenshot_mime, status, idempotency_key
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
         RETURNING *`,
         [
           formatGoldId('GLD'),
@@ -458,6 +572,7 @@ export async function submitGoldDeposit(
           input.sendingAddress.trim(),
           quote.receiving_address,
           input.payoutAddress.trim(),
+          upiClean,
           hashClean,
           screenshotBuf,
           screenshotMime,
@@ -472,9 +587,10 @@ export async function submitGoldDeposit(
       cpayGoldId: deposit.cpay_gold_id,
       status: deposit.status,
       goldMg: Number(deposit.quoted_gold_ug) / UG_PER_MG,
+      xautUnits: ugToXaut(Number(deposit.quoted_gold_ug)),
       message: isExpired
-        ? 'Quote expired before submission — routed to admin review for recalculation or refund.'
-        : 'Deposit submitted! Gold will be credited after admin verifies your transaction on-chain.',
+        ? 'Quote expired before submission — routed to admin review for recalculation or refund (up to 24 hours).'
+        : 'XAUt purchase submitted! All purchases are backed 1:1 with real XAUt on our Treasury Wallet. Verification & approval takes up to 24 hours.',
     };
   } catch (err: any) {
     if (err.code === '23505') throw conflict('DUPLICATE_TX_HASH', 'This transaction hash has already been submitted.');
@@ -513,13 +629,13 @@ export async function getGoldWallet(userId: string) {
     q<any>('SELECT * FROM gold_lots WHERE user_id = $1 AND remaining_gold_ug > 0 ORDER BY created_at ASC', [userId]),
     q<any>(
       `SELECT id, cpay_gold_id, coin, network, expected_coin_amount, received_coin_amount, local_amount, currency_code,
-              quoted_gold_ug, recalculated_gold_ug, user_accepted_recalc, tx_hash, status, reject_reason, created_at
+              quoted_gold_ug, recalculated_gold_ug, user_accepted_recalc, payout_address, payout_upi, tx_hash, status, reject_reason, created_at
          FROM gold_deposits WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
       [userId],
     ),
     q<any>(
-      `SELECT id, cpay_redeem_id, lot_id, coin, network, gold_ug, sell_price_per_g, currency_code,
-              gross_local, fee_bps, net_local, payable_coin_amount, payout_address, payout_tx_hash, status, reject_reason, created_at
+      `SELECT id, cpay_redeem_id, lot_id, coin, network, gold_ug, yield_ug, days_held, apy_bps, sell_price_per_g, currency_code,
+              gross_local, fee_bps, net_local, payable_coin_amount, payout_address, payout_upi, payout_tx_hash, status, reject_reason, created_at
          FROM gold_redemptions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
       [userId],
     ),
@@ -530,63 +646,108 @@ export async function getGoldWallet(userId: string) {
   const availableUg = Math.max(0, totalUg - lockedUg);
   const pendingUg = Number(pendingRow?.pending_ug ?? 0);
 
+  const enrichedLots = lots.map((l) => {
+    const remUg = Number(l.remaining_gold_ug);
+    const lckUg = Number(l.locked_gold_ug);
+    const availUg = Math.max(0, remUg - lckUg);
+    const y = computeLotYield(remUg, l.created_at);
+    return {
+      id: l.id,
+      coin: l.coin,
+      network: l.network,
+      payoutAddress: l.payout_address,
+      payoutUpi: l.payout_upi ?? null,
+      originalMg: Number(l.original_gold_ug) / UG_PER_MG,
+      remainingMg: remUg / UG_PER_MG,
+      lockedMg: lckUg / UG_PER_MG,
+      availableMg: availUg / UG_PER_MG,
+      principalXaut: ugToXaut(remUg),
+      availableXaut: ugToXaut(availUg),
+      lockedXaut: ugToXaut(lckUg),
+      daysHeld: y.daysHeld,
+      apyPct: y.apyPct,
+      yieldUg: y.yieldUg,
+      yieldXaut: y.yieldXaut,
+      totalXaut: y.totalXaut,
+      nextTierDays: y.nextTierDays,
+      nextTierApy: y.nextTierApy,
+      createdAt: l.created_at,
+    };
+  });
+
+  const accruedYieldUg = enrichedLots.reduce((acc, l) => acc + l.yieldUg, 0);
+  const totalWithYieldUg = totalUg + accruedYieldUg;
+
   const investedLocal = lots.reduce((acc, l) => {
     const ratio = Number(l.remaining_gold_ug) / Math.max(1, Number(l.original_gold_ug));
     return acc + Number(l.invested_local) * ratio;
   }, 0);
 
   const sellPerG = overview.sellPricePerGramLocal ?? 0;
-  const currentValueLocal = Math.round(((totalUg / UG_PER_GRAM) * sellPerG) * 100) / 100;
+  const currentValueLocal = Math.round(((totalWithYieldUg / UG_PER_GRAM) * sellPerG) * 100) / 100;
   const pnlLocal = Math.round((currentValueLocal - investedLocal) * 100) / 100;
 
   return {
     currencyCode: overview.currencyCode,
     currencySymbol: overview.currencySymbol,
     sellPricePerGramLocal: overview.sellPricePerGramLocal,
+    xautBuyPriceLocal: overview.xautBuyPriceLocal,
+    xautSellPriceLocal: overview.xautSellPriceLocal,
+    xautUsd: overview.xautUsd,
     totalUg,
     totalMg: totalUg / UG_PER_MG,
     totalGrams: totalUg / UG_PER_GRAM,
+    principalXaut: ugToXaut(totalUg),
+    accruedYieldXaut: ugToXaut(accruedYieldUg),
+    totalXaut: ugToXaut(totalWithYieldUg),
     availableUg,
     availableMg: availableUg / UG_PER_MG,
+    availableXaut: ugToXaut(availableUg),
     lockedUg,
     lockedMg: lockedUg / UG_PER_MG,
+    lockedXaut: ugToXaut(lockedUg),
     pendingUg,
     pendingMg: pendingUg / UG_PER_MG,
+    pendingXaut: ugToXaut(pendingUg),
     investedLocal: Math.round(investedLocal * 100) / 100,
     currentValueLocal,
     pnlLocal,
-    lots: lots.map((l) => ({
-      id: l.id,
-      coin: l.coin,
-      network: l.network,
-      payoutAddress: l.payout_address,
-      originalMg: Number(l.original_gold_ug) / UG_PER_MG,
-      remainingMg: Number(l.remaining_gold_ug) / UG_PER_MG,
-      lockedMg: Number(l.locked_gold_ug) / UG_PER_MG,
-      availableMg: Math.max(0, Number(l.remaining_gold_ug) - Number(l.locked_gold_ug)) / UG_PER_MG,
-      createdAt: l.created_at,
+    lots: enrichedLots,
+    deposits: deposits.map((d) => ({
+      ...d,
+      xaut_units: ugToXaut(Number(d.recalculated_gold_ug ?? d.quoted_gold_ug ?? 0)),
     })),
-    deposits,
-    redemptions,
+    redemptions: redemptions.map((r) => ({
+      ...r,
+      xaut_units: ugToXaut(Number(r.gold_ug ?? 0)),
+      yield_xaut: ugToXaut(Number(r.yield_ug ?? 0)),
+    })),
   };
 }
 
 /**
- * Lot-based Gold Redemption with row-level lock (`FOR UPDATE`), immediate ledger lock, and PIN confirmation.
- * Concurrent redeem requests can NEVER exceed the lot's available balance.
+ * Lot-based XAUt Redemption with row-level lock (`FOR UPDATE`), daily APY yield calculation,
+ * immediate ledger lock, and PIN confirmation.
+ * Tier rules: < 60d = 0% APY, 60–359d = 4.99% APY, 360+d = 8.99% APY.
  */
 export async function requestGoldRedemption(
   userId: string,
   input: {
     lotId: string;
-    milligrams: number;
+    milligrams?: number;
+    xautUnits?: number;
+    payoutAddress?: string;
+    payoutUpi?: string;
     pin?: string;
     idempotencyKey?: string;
   },
 ) {
-  const goldUg = Math.floor(Number(input.milligrams) * UG_PER_MG);
+  const goldUg =
+    input.xautUnits && input.xautUnits > 0
+      ? xautToUg(Number(input.xautUnits))
+      : Math.floor(Number(input.milligrams ?? 0) * UG_PER_MG);
   if (!Number.isFinite(goldUg) || goldUg <= 0) {
-    throw badRequest('INVALID_GOLD_AMOUNT', 'Enter a valid gold amount in milligrams.');
+    throw badRequest('INVALID_GOLD_AMOUNT', 'Enter a valid XAUt amount to redeem.');
   }
 
   // Confirm with PIN when user has a PIN set
@@ -606,7 +767,7 @@ export async function requestGoldRedemption(
 
   const overview = await getLiveGoldOverview(userId);
   if (overview.stale || !overview.sellPricePerGramLocal) {
-    throw badRequest('PRICE_STALE', 'Live gold sell price is currently unavailable. Please try again shortly.');
+    throw badRequest('PRICE_STALE', 'Live XAUt sell price is currently unavailable. Please try again shortly.');
   }
 
   const settings = await getGoldSettings();
@@ -619,14 +780,18 @@ export async function requestGoldRedemption(
       [input.lotId, userId],
     );
     const lot = lotRes.rows[0];
-    if (!lot) throw notFound('Gold lot not found');
+    if (!lot) throw notFound('XAUt lot not found');
 
     const availableUg = Number(lot.remaining_gold_ug) - Number(lot.locked_gold_ug);
     if (goldUg > availableUg) {
-      throw badRequest('INSUFFICIENT_GOLD', `Only ${(availableUg / UG_PER_MG).toFixed(3)} mg available in this lot.`);
+      throw badRequest('INSUFFICIENT_GOLD', `Only ${ugToXaut(availableUg).toFixed(6)} XAUt available in this lot.`);
     }
 
-    const grossLocal = Math.round(((goldUg / UG_PER_GRAM) * overview.sellPricePerGramLocal!) * 100) / 100;
+    // Apply tiered daily APY yield based on holding duration
+    const yieldInfo = computeLotYield(goldUg, lot.created_at);
+    const totalPayoutUg = goldUg + yieldInfo.yieldUg;
+
+    const grossLocal = Math.round(((totalPayoutUg / UG_PER_GRAM) * overview.sellPricePerGramLocal!) * 100) / 100;
     const feeLocal = Math.round(grossLocal * (settings.redeem_fee_bps / 10_000) * 100) / 100;
     const netLocal = Math.max(0, Math.round((grossLocal - feeLocal) * 100) / 100);
 
@@ -635,12 +800,15 @@ export async function requestGoldRedemption(
     const payableCoin = Math.floor((payableUsd / coinUsd) * 1e8) / 1e8;
     if (payableCoin <= 0) throw badRequest('AMOUNT_TOO_SMALL', 'Redemption value too small after fees.');
 
+    const finalPayoutAddress = input.payoutAddress?.trim() || lot.payout_address;
+    const finalPayoutUpi = input.payoutUpi?.trim() || lot.payout_upi || null;
+
     const rdmRes = await c.query<any>(
       `INSERT INTO gold_redemptions (
-        cpay_redeem_id, user_id, lot_id, coin, network, gold_ug, sell_price_per_g,
+        cpay_redeem_id, user_id, lot_id, coin, network, gold_ug, yield_ug, days_held, apy_bps, sell_price_per_g,
         currency_code, gross_local, fee_bps, net_local, payable_coin_amount,
-        payout_address, status, idempotency_key
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'REQUESTED',$14)
+        payout_address, payout_upi, status, idempotency_key
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'REQUESTED',$18)
       RETURNING *`,
       [
         formatGoldId('RDM'),
@@ -649,23 +817,27 @@ export async function requestGoldRedemption(
         lot.coin,
         lot.network,
         goldUg,
+        yieldInfo.yieldUg,
+        yieldInfo.daysHeld,
+        yieldInfo.apyBps,
         overview.sellPricePerGramLocal!.toFixed(4),
         overview.currencyCode,
         grossLocal.toFixed(2),
         settings.redeem_fee_bps,
         netLocal.toFixed(2),
         payableCoin.toFixed(8),
-        lot.payout_address,
+        finalPayoutAddress,
+        finalPayoutUpi,
         input.idempotencyKey || null,
       ],
     );
     const rdm = rdmRes.rows[0];
 
-    // Lock gold immediately in lot + append-only ledger
+    // Lock principal XAUt immediately in lot + append-only ledger
     await c.query('UPDATE gold_lots SET locked_gold_ug = locked_gold_ug + $2 WHERE id = $1', [lot.id, goldUg]);
     await c.query(
       `INSERT INTO gold_ledger (user_id, entry_type, delta_ug, ref_type, ref_id, note, created_by)
-       VALUES ($1, 'REDEEM_LOCK', $2, 'gold_redemption', $3, 'Locked for redemption request', $1)`,
+       VALUES ($1, 'REDEEM_LOCK', $2, 'gold_redemption', $3, 'Locked for XAUt redemption request', $1)`,
       [userId, -goldUg, rdm.id],
     );
 
@@ -674,11 +846,16 @@ export async function requestGoldRedemption(
       cpayRedeemId: rdm.cpay_redeem_id,
       status: rdm.status,
       goldMg: goldUg / UG_PER_MG,
+      xautUnits: ugToXaut(goldUg),
+      yieldXaut: yieldInfo.yieldXaut,
+      daysHeld: yieldInfo.daysHeld,
+      apyPct: yieldInfo.apyPct,
       netLocal,
       payableCoin: payableCoin.toFixed(lot.coin === 'USDT' ? 4 : 6),
       coin: lot.coin,
       network: lot.network,
-      payoutAddress: lot.payout_address,
+      payoutAddress: finalPayoutAddress,
+      payoutUpi: finalPayoutUpi,
     };
   });
 }
