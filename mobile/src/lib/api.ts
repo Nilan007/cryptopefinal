@@ -112,7 +112,7 @@ export interface Profile {
   isAdmin?: boolean;
 }
 
-export type WalletSlot = 1 | 2 | 3;
+export type WalletSlot = 1 | 2 | 3 | 4;
 
 export interface LinkedWallet {
   walletSlot: WalletSlot;
@@ -126,7 +126,7 @@ export interface LinkedWallet {
 export interface WalletCard {
   slot: WalletSlot;
   name: string;
-  theme: 'navy' | 'orange' | 'tether';
+  theme: 'navy' | 'orange' | 'tether' | 'violet';
   provider: string;
   label: string;
   chains: Network[];

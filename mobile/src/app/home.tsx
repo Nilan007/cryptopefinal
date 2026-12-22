@@ -41,7 +41,7 @@ import { getActiveSession, WALLET_APPS } from '../lib/walletConnect';
 const CARD_HORIZONTAL_PAD = 16;
 
 const WALLET_THEME_GRADIENTS: Record<
-  'navy' | 'orange' | 'tether',
+  'navy' | 'orange' | 'tether' | 'violet',
   { c1: string; c2: string; c3: string; glow: string; border: string; badgeBg: string; accent: string; label: string }
 > = {
   navy: {
@@ -73,6 +73,16 @@ const WALLET_THEME_GRADIENTS: Record<
     badgeBg: 'rgba(52, 211, 153, 0.18)',
     accent: '#A7F3D0',
     label: 'Emerald',
+  },
+  violet: {
+    c1: '#4C1D95',
+    c2: '#2E1065',
+    c3: '#0F0720',
+    glow: '#A78BFA',
+    border: 'rgba(167, 139, 250, 0.42)',
+    badgeBg: 'rgba(167, 139, 250, 0.18)',
+    accent: '#DDD6FE',
+    label: 'Amethyst',
   },
 };
 
@@ -656,7 +666,7 @@ export default function Home() {
                 <Pressable onPress={() => router.push('/wallets')} style={s.addWalletPrompt}>
                   <Ionicons name="add-circle-outline" size={18} color="#C4B5FD" />
                   <Text style={{ color: '#E9D5FF', fontSize: 13, fontWeight: '700', marginLeft: 8, flex: 1 }}>
-                    Connect up to 3 Wallets (Navy · Orange · Tether Green)
+                    Connect up to 4 Wallets (BTC · BNB · SOL · TRON)
                   </Text>
                   <Ionicons name="chevron-forward" size={16} color="#A78BFA" />
                 </Pressable>
@@ -750,7 +760,7 @@ export default function Home() {
               </Pressable>
               <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
                 <Icon2D name="wallets" size={56} />
-                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/4 Wallets</Text>
               </Pressable>
             </View>
           </View>
@@ -1008,6 +1018,39 @@ export default function Home() {
                 );
               })}
             </View>
+
+            {/* 4-Network Setup Prompt (shown when user has < 4 networks connected) */}
+            {(() => {
+              const connectedChains = new Set((bal?.linkedWallets ?? []).map((w) => w.chain));
+              if (connectedChains.size >= 4) return null;
+              const missing = (['BSC', 'BTC', 'TRON', 'SOL'] as const).filter((c) => !connectedChains.has(c));
+              return (
+                <Pressable
+                  onPress={() => router.push('/wallets')}
+                  style={[
+                    s.glassCard,
+                    {
+                      marginTop: 18,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      borderColor: isLight ? '#F59E0B' : 'rgba(245, 158, 11, 0.42)',
+                      backgroundColor: isLight ? '#FFFBEB' : 'rgba(245, 158, 11, 0.10)',
+                    },
+                  ]}
+                >
+                  <Ionicons name="shield-checkmark-outline" size={22} color="#F59E0B" />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '900' }}>
+                      Connect All 4 Networks ({connectedChains.size}/4 Ready)
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
+                      Add {missing.join(', ')} so anyone can pay your Pay ID on any chain.
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#F59E0B" />
+                </Pressable>
+              );
+            })()}
 
             {/* Connect Wallet Strip (5 Bundled Official Wallet PNG Icons) */}
             <View style={[s.sectionHead, { marginTop: 20 }]}>

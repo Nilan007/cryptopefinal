@@ -196,7 +196,7 @@ export async function registerRoutes(app: FastifyInstance) {
     r.post('/v1/wallets/link', async (req) => {
       const body = z
         .object({
-          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+          walletSlot: z.coerce.number().int().min(1).max(4).optional(),
           wallets: z
             .array(
               z.object({
@@ -204,7 +204,7 @@ export async function registerRoutes(app: FastifyInstance) {
                 address: z.string().min(10).max(120),
                 walletProvider: z.string().max(40).optional(),
                 label: z.string().max(60).optional(),
-                walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+                walletSlot: z.coerce.number().int().min(1).max(4).optional(),
               }),
             )
             .min(1)
@@ -254,7 +254,7 @@ export async function registerRoutes(app: FastifyInstance) {
       network: z.string().optional(),
       amount: z.string().max(40),
       note: z.string().max(100).optional(),
-      walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+      walletSlot: z.coerce.number().int().min(1).max(4).optional(),
     });
 
     r.post('/v1/pay/quote', async (req) => {
@@ -265,7 +265,7 @@ export async function registerRoutes(app: FastifyInstance) {
         chain: b.network,
         amount: b.amount,
         note: b.note,
-        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | 4 | undefined,
       });
     });
 
@@ -278,7 +278,7 @@ export async function registerRoutes(app: FastifyInstance) {
         chain: b.network,
         amount: b.amount,
         note: b.note,
-        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | 4 | undefined,
       });
     });
 
@@ -294,13 +294,13 @@ export async function registerRoutes(app: FastifyInstance) {
           txHash: z.string().max(140).optional(),
           fromAddress: z.string().max(120).optional(),
           toAddress: z.string().max(120).optional(),
-          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+          walletSlot: z.coerce.number().int().min(1).max(4).optional(),
           idempotencyKey: z.string().max(80).optional(),
         })
         .parse(req.body);
       const res = await payments.recordDirectPayment(uid(req), {
         ...b,
-        walletSlot: b.walletSlot as 1 | 2 | 3 | undefined,
+        walletSlot: b.walletSlot as 1 | 2 | 3 | 4 | undefined,
       });
       await audit(uid(req), 'pay.direct', req.ip, { txId: res.id, asset: res.asset, network: res.network, txHash: res.txHash });
       reply.code(201);
@@ -663,7 +663,7 @@ export async function registerRoutes(app: FastifyInstance) {
 
     // Instant 1-Tap BEP-20 USDT (One-time approve on connect -> zero popup transfers)
     r.get('/v1/pay/instant-usdt/status', async (req) => {
-      const query = z.object({ walletSlot: z.coerce.number().int().min(1).max(3).optional() }).parse(req.query);
+      const query = z.object({ walletSlot: z.coerce.number().int().min(1).max(4).optional() }).parse(req.query);
       return instantUsdt.getInstantUsdtStatus(uid(req), query.walletSlot as any);
     });
 
@@ -671,7 +671,7 @@ export async function registerRoutes(app: FastifyInstance) {
       const body = z
         .object({
           capUsdt: z.coerce.number().min(0).max(100000),
-          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+          walletSlot: z.coerce.number().int().min(1).max(4).optional(),
         })
         .parse(req.body);
       return instantUsdt.prepareUsdtApproval(uid(req), body.capUsdt, body.walletSlot as any);
@@ -687,7 +687,7 @@ export async function registerRoutes(app: FastifyInstance) {
           amount: z.string(),
           note: z.string().max(100).optional(),
           pin: z.string().optional(),
-          walletSlot: z.coerce.number().int().min(1).max(3).optional(),
+          walletSlot: z.coerce.number().int().min(1).max(4).optional(),
           idempotencyKey: z.string().max(80).optional(),
         })
         .parse(req.body);

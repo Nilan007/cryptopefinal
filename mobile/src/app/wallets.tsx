@@ -22,9 +22,17 @@ const CHAINS: { id: Network; label: string; placeholder: string }[] = [
 ];
 
 const SLOTS: { slot: WalletSlot; name: string; colorName: string; bg: string; border: string; accent: string }[] = [
-  { slot: 1, name: 'Wallet 1', colorName: 'Navy', bg: '#0D2259', border: '#60A5FA', accent: '#93C5FD' },
-  { slot: 2, name: 'Wallet 2', colorName: 'Orange', bg: '#C2410C', border: '#FB923C', accent: '#FED7AA' },
-  { slot: 3, name: 'Wallet 3', colorName: 'Tether Green', bg: '#0F766E', border: '#34D399', accent: '#A7F3D0' },
+  { slot: 1, name: 'Wallet 1', colorName: 'Navy · BNB', bg: '#0D2259', border: '#60A5FA', accent: '#93C5FD' },
+  { slot: 2, name: 'Wallet 2', colorName: 'Orange · BTC', bg: '#C2410C', border: '#FB923C', accent: '#FED7AA' },
+  { slot: 3, name: 'Wallet 3', colorName: 'Tether · TRON', bg: '#0F766E', border: '#34D399', accent: '#A7F3D0' },
+  { slot: 4, name: 'Wallet 4', colorName: 'Violet · SOL', bg: '#4C1D95', border: '#A78BFA', accent: '#DDD6FE' },
+];
+
+const NETWORK_GUIDE: { id: Network; title: string; color: string; hint: string; recommendedSlot: WalletSlot; defaultProvider: WalletProviderId }[] = [
+  { id: 'BSC', title: 'BNB (BEP20)', color: '#F59E0B', hint: 'Binance · Trust · MetaMask', recommendedSlot: 1, defaultProvider: 'binance' },
+  { id: 'BTC', title: 'Bitcoin (BTC)', color: '#F97316', hint: 'Trust · OKX · Bitget · Phantom', recommendedSlot: 2, defaultProvider: 'trust' },
+  { id: 'TRON', title: 'TRON (TRC20)', color: '#F43F5E', hint: 'TronLink · Trust · OKX', recommendedSlot: 3, defaultProvider: 'tronlink' },
+  { id: 'SOL', title: 'Solana (SOL)', color: '#A855F7', hint: 'Phantom · Solflare · Trust', recommendedSlot: 4, defaultProvider: 'phantom' },
 ];
 
 function WalletLogo({ logo, size = 42 }: { logo: ImageSourcePropType; size?: number }) {
@@ -55,6 +63,7 @@ export default function Wallets() {
   const [wcConnected, setWcConnected] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<WalletProviderId | null>(null);
   const [walletSearch, setWalletSearch] = useState('');
+  const [networkFilter, setNetworkFilter] = useState<Network | 'ALL'>('ALL');
   const [chain, setChain] = useState<Network>('BSC');
   const [manualAddr, setManualAddr] = useState('');
   const [manualProvider, setManualProvider] = useState<WalletProviderId>('trust');
@@ -91,9 +100,23 @@ export default function Wallets() {
 
   const filteredWallets = useMemo(() => {
     const q = walletSearch.trim().toLowerCase();
-    if (!q) return WALLET_APPS;
-    return WALLET_APPS.filter((w) => w.name.toLowerCase().includes(q) || w.subtitle.toLowerCase().includes(q));
-  }, [walletSearch]);
+    return WALLET_APPS.filter((w) => {
+      if (networkFilter !== 'ALL' && !w.chains.includes(networkFilter)) return false;
+      if (!q) return true;
+      return w.name.toLowerCase().includes(q) || w.subtitle.toLowerCase().includes(q);
+    }).sort((a, b) => {
+      // Put TronLink first when TRON selected, Phantom first when SOL selected
+      if (networkFilter === 'TRON') return a.id === 'tronlink' ? -1 : b.id === 'tronlink' ? 1 : 0;
+      if (networkFilter === 'SOL') return a.id === 'phantom' ? -1 : b.id === 'phantom' ? 1 : 0;
+      if (networkFilter === 'BTC') return a.id === 'trust' ? -1 : b.id === 'trust' ? 1 : 0;
+      return 0;
+    });
+  }, [walletSearch, networkFilter]);
+
+  const linkedNetworkCount = useMemo(() => {
+    const set = new Set(wallets.map((w) => w.chain));
+    return set.size;
+  }, [wallets]);
 
   const slotWallets = useMemo(() => wallets.filter((w) => (w.walletSlot ?? 1) === selectedSlot), [wallets, selectedSlot]);
   const slotMeta = SLOTS.find((s) => s.slot === selectedSlot)!;
@@ -215,7 +238,7 @@ export default function Wallets() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Screen>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <Title>My 3 Crypto Wallets</Title>
+          <Title>My 4 Crypto Wallets</Title>
           <Pressable
             onPress={onCheckBalances}
             style={{
@@ -233,7 +256,7 @@ export default function Wallets() {
             <Text style={{ color: '#E9D5FF', fontSize: 11, fontWeight: '700', marginLeft: 5 }}>Check Balance</Text>
           </Pressable>
         </View>
-        <Sub>Connect up to 3 self-custody wallets (Navy · Orange · Tether Green), check live balances, and pick any wallet when paying.</Sub>
+        <Sub>Connect all 4 networks (BNB · Bitcoin · TRON · Solana) across up to 4 self-custody wallets so anyone can pay you via your Pay ID on any chain.</Sub>
 
         {notice ? (
           <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.4)' }}>
@@ -242,8 +265,59 @@ export default function Wallets() {
         ) : null}
         <ErrorText>{error}</ErrorText>
 
-        {/* 3 Wallet Slot Selector Cards (Wallet 1 Navy, Wallet 2 Orange, Wallet 3 Tether Green) */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+        {/* All 4 Networks Setup Checklist (BNB, BTC, TRON, SOL) */}
+        <Card style={{ borderColor: linkedNetworkCount === 4 ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.45)', marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13.5 }}>
+              4-Network Receive Setup ({linkedNetworkCount}/4 Connected)
+            </Text>
+            {networkFilter !== 'ALL' ? (
+              <Pressable onPress={() => setNetworkFilter('ALL')}>
+                <Text style={{ color: '#C4B5FD', fontSize: 11, fontWeight: '800' }}>Show All</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {NETWORK_GUIDE.map((net) => {
+              const linkedRow = wallets.find((w) => w.chain === net.id);
+              const isSelected = networkFilter === net.id;
+              return (
+                <Pressable
+                  key={net.id}
+                  onPress={() => {
+                    setNetworkFilter(isSelected ? 'ALL' : net.id);
+                    setChain(net.id);
+                    setManualProvider(net.defaultProvider);
+                    if (!linkedRow) setSelectedSlot(net.recommendedSlot);
+                  }}
+                  style={{
+                    width: '48.2%',
+                    borderRadius: 14,
+                    padding: 10,
+                    backgroundColor: isSelected ? `${net.color}24` : 'rgba(255,255,255,0.04)',
+                    borderWidth: 1,
+                    borderColor: isSelected ? net.color : linkedRow ? 'rgba(16,185,129,0.4)' : C.border,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ color: net.color, fontWeight: '900', fontSize: 12 }}>{net.title}</Text>
+                    <Ionicons
+                      name={linkedRow ? 'checkmark-circle' : 'add-circle-outline'}
+                      size={16}
+                      color={linkedRow ? '#10B981' : C.muted}
+                    />
+                  </View>
+                  <Text style={{ color: linkedRow ? '#E2E8F0' : C.muted, fontSize: 10.5, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+                    {linkedRow ? shortAddr(linkedRow.address) : `Tap · ${net.hint}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        {/* 4 Wallet Slot Selector Cards (2x2 Grid: Navy, Orange, Tether Green, Violet) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
           {SLOTS.map((sItem) => {
             const card = bal?.walletCards?.find((c) => c.slot === sItem.slot);
             const active = selectedSlot === sItem.slot;
@@ -252,22 +326,24 @@ export default function Wallets() {
                 key={sItem.slot}
                 onPress={() => setSelectedSlot(sItem.slot)}
                 style={{
-                  flex: 1,
+                  width: '48.5%',
                   backgroundColor: sItem.bg,
                   borderRadius: 16,
                   padding: 12,
                   borderWidth: active ? 2 : 1,
                   borderColor: active ? '#FFFFFF' : sItem.border,
-                  opacity: active ? 1 : 0.72,
+                  opacity: active ? 1 : 0.78,
                 }}
               >
-                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{sItem.name}</Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: sItem.accent, fontSize: 10, fontWeight: '700', marginTop: 2 }}>{sItem.colorName}</Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>{sItem.name}</Text>
+                  <Text numberOfLines={1} style={{ color: sItem.accent, fontSize: 10, fontWeight: '800' }}>{sItem.colorName}</Text>
+                </View>
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14, marginTop: 6 }}>
                   {card ? fmtLocal(card.totalLocal, sym) : 'Empty'}
                 </Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ color: 'rgba(255,255,255,0.72)', fontSize: 10, marginTop: 2 }}>
-                  {card ? `${card.chains.length} chain${card.chains.length > 1 ? 's' : ''}` : '+ Tap to add'}
+                  {card ? `${card.chains.join(' · ')}` : '+ Tap to add'}
                 </Text>
               </Pressable>
             );

@@ -7,12 +7,13 @@ import { getUsdToFiatRates, TOP_25_CURRENCIES } from '../lib/fiat';
 import { getMarketTicker } from '../lib/prices';
 import { redis } from '../lib/redis';
 
-export type WalletSlot = 1 | 2 | 3;
+export type WalletSlot = 1 | 2 | 3 | 4;
 
-export const WALLET_SLOT_THEMES: Record<WalletSlot, 'navy' | 'orange' | 'tether'> = {
+export const WALLET_SLOT_THEMES: Record<WalletSlot, 'navy' | 'orange' | 'tether' | 'violet'> = {
   1: 'navy',
   2: 'orange',
   3: 'tether',
+  4: 'violet',
 };
 
 export interface LinkedWallet {
@@ -26,8 +27,8 @@ export interface LinkedWallet {
 
 export function normalizeSlot(slot?: number | string): WalletSlot {
   const n = Number(slot ?? 1);
-  if (n === 1 || n === 2 || n === 3) return n;
-  throw badRequest('INVALID_WALLET_SLOT', 'Wallet slot must be 1, 2, or 3 (maximum 3 wallets per account).');
+  if (n === 1 || n === 2 || n === 3 || n === 4) return n;
+  throw badRequest('INVALID_WALLET_SLOT', 'Wallet slot must be 1, 2, 3, or 4 (maximum 4 wallets per account).');
 }
 
 export async function listLinkedWallets(userId: string): Promise<LinkedWallet[]> {
@@ -43,7 +44,7 @@ export async function listLinkedWallets(userId: string): Promise<LinkedWallet[]>
     [userId],
   );
   return rows.map((r) => ({
-    walletSlot: (r.wallet_slot === 2 ? 2 : r.wallet_slot === 3 ? 3 : 1) as WalletSlot,
+    walletSlot: (r.wallet_slot === 2 ? 2 : r.wallet_slot === 3 ? 3 : r.wallet_slot === 4 ? 4 : 1) as WalletSlot,
     chain: r.chain,
     address: r.address,
     walletProvider: r.wallet_provider,
@@ -217,8 +218,8 @@ export async function getBalances(userId: string) {
     };
   });
 
-  // Build per-wallet-slot balance cards (only for slots the user actually linked: Wallet 1, Wallet 2, Wallet 3)
-  const slotsPresent = ([1, 2, 3] as WalletSlot[]).filter((s) => linked.some((w) => w.walletSlot === s));
+  // Build per-wallet-slot balance cards (only for slots the user actually linked: Wallet 1..4)
+  const slotsPresent = ([1, 2, 3, 4] as WalletSlot[]).filter((s) => linked.some((w) => w.walletSlot === s));
   const walletCards = slotsPresent.map((slot) => {
     const slotWallets = linked.filter((w) => w.walletSlot === slot);
     const slotResults = results.filter((r) => r.slot === slot);

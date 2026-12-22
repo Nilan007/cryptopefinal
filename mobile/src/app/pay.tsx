@@ -10,10 +10,11 @@ type Resolved =
 
 const ASSET_NETWORKS: Record<Asset, Network[]> = { BTC: ['BTC'], BNB: ['BSC'], SOL: ['SOL'], USDT: ['BSC', 'TRON'] };
 const NETWORK_LABEL: Record<Network, string> = { BTC: 'Bitcoin', BSC: 'BNB Smart Chain (BEP-20)', SOL: 'Solana', TRON: 'TRON (TRC-20)' };
-const SLOT_COLORS: Record<'navy' | 'orange' | 'tether', { bg: string; border: string }> = {
+const SLOT_COLORS: Record<'navy' | 'orange' | 'tether' | 'violet', { bg: string; border: string }> = {
   navy: { bg: '#0D2259', border: '#60A5FA' },
   orange: { bg: '#C2410C', border: '#FB923C' },
   tether: { bg: '#0F766E', border: '#34D399' },
+  violet: { bg: '#4C1D95', border: '#A78BFA' },
 };
 
 export default function Pay() {
@@ -31,7 +32,7 @@ export default function Pay() {
   const [asset, setAsset] = useState<Asset>((params.asset as Asset) ?? 'USDT');
   const [network, setNetwork] = useState<Network | undefined>(params.network as Network | undefined);
   const [walletSlot, setWalletSlot] = useState<WalletSlot>(
-    params.walletSlot === '2' ? 2 : params.walletSlot === '3' ? 3 : 1,
+    params.walletSlot === '2' ? 2 : params.walletSlot === '3' ? 3 : params.walletSlot === '4' ? 4 : 1,
   );
   const [amount, setAmount] = useState(params.amount ?? '');
   const [note, setNote] = useState(params.note ?? '');
