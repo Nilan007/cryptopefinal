@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { C, Card, Chip } from '../components/ui';
 import { api, YieldPool } from '../lib/api';
+import { useTheme } from '../lib/theme';
 
 type EarnFilter = 'ALL' | 'STABLE' | 'LOW_RISK' | 'SOL' | 'BSC' | 'ETH';
 
@@ -15,6 +16,7 @@ function fmtTvl(n: number) {
 }
 
 export default function Earn() {
+  const { colors, isLight } = useTheme();
   const [pools, setPools] = useState<YieldPool[]>([]);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [filter, setFilter] = useState<EarnFilter>('ALL');
@@ -47,15 +49,15 @@ export default function Earn() {
   }, [pools, filter, search]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.navy }}>
         <View style={s.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12} style={s.backBtn}>
+          <Pressable onPress={() => router.back()} hitSlop={12} style={[s.backBtn, isLight && { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
             <Ionicons name="arrow-back" size={20} color="#fff" />
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>Earn · Top 25 Yields</Text>
-            <Text style={{ color: C.cyanGlow, fontSize: 11, fontWeight: '700', marginTop: 2 }}>
+            <Text style={{ color: isLight ? '#FDBA74' : C.cyanGlow, fontSize: 11, fontWeight: '700', marginTop: 2 }}>
               ● Auto-refreshes every 3 hours {updatedAt ? `· Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}
             </Text>
           </View>
@@ -66,6 +68,7 @@ export default function Earn() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         refreshControl={
           <RefreshControl
+            tintColor={colors.primary}
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);
@@ -75,14 +78,14 @@ export default function Earn() {
           />
         }
       >
-        <View style={s.searchBox}>
-          <Ionicons name="search" size={16} color={C.muted} style={{ marginRight: 8 }} />
+        <View style={[s.searchBox, isLight && { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}>
+          <Ionicons name="search" size={16} color={colors.muted} style={{ marginRight: 8 }} />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search Aave, Lido, Jito, Kamino, Venus, USDT..."
             placeholderTextColor="#94A3B8"
-            style={{ flex: 1, height: 42, fontSize: 14, color: C.text }}
+            style={{ flex: 1, height: 42, fontSize: 14, color: colors.text }}
           />
         </View>
 

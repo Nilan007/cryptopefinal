@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, Screen } from '../components/ui';
 import { api, PayoutMethod } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useTheme } from '../lib/theme';
 
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
 
@@ -36,6 +37,7 @@ const COUNTRIES: CountrySpec[] = [
 
 export default function BankAccounts() {
   const { profile, reloadProfile } = useAuth();
+  const { colors, isLight } = useTheme();
   const [items, setItems] = useState<PayoutMethod[]>([]);
   const [country, setCountry] = useState<CountrySpec>(COUNTRIES[0]);
   const [methodType, setMethodType] = useState<'UPI' | 'BANK'>('UPI');
@@ -121,57 +123,57 @@ export default function BankAccounts() {
   const showUpiForm = Boolean(country.supportsUpi && methodType === 'UPI');
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.navy }}>
         <View style={s.header}>
-          <Pressable onPress={() => router.back()} hitSlop={12} style={s.backBtn}>
+          <Pressable onPress={() => router.back()} hitSlop={12} style={[s.backBtn, isLight && { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
             <Ionicons name="arrow-back" size={20} color="#fff" />
           </Pressable>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontSize: 19, fontWeight: '900' }}>Bank Accounts & UPI</Text>
-            <Text style={{ color: '#94A3B8', fontSize: 11 }}>Country-specific details for receiving swap payouts</Text>
+            <Text style={{ color: '#CBD5E1', fontSize: 11 }}>Country-specific details for receiving swap payouts</Text>
           </View>
         </View>
       </SafeAreaView>
 
       <Screen>
         {notice ? (
-          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
-            <Text style={{ color: C.success, fontWeight: '700' }}>{notice}</Text>
+          <Card style={{ backgroundColor: isLight ? '#F0FDF4' : 'rgba(34, 197, 94, 0.14)', borderColor: isLight ? '#BBF7D0' : 'rgba(34, 197, 94, 0.35)' }}>
+            <Text style={{ color: colors.success, fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}
         <ErrorText>{error}</ErrorText>
 
         {/* Saved Accounts */}
-        <Text style={s.section}>Saved Payout Methods ({items.length})</Text>
+        <Text style={[s.section, { color: colors.text }]}>Saved Payout Methods ({items.length})</Text>
         <Card style={{ paddingVertical: 4 }}>
-          {items.length === 0 ? <Text style={{ color: C.muted, padding: 12 }}>No bank account or UPI saved yet</Text> : null}
+          {items.length === 0 ? <Text style={{ color: colors.muted, padding: 12 }}>No bank account or UPI saved yet</Text> : null}
           {items.map((pm, i) => (
-            <View key={pm.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}>
-              <View style={s.iconBox}>
-                <Ionicons name={pm.methodType === 'UPI' ? 'qr-code' : 'business'} size={18} color={C.primary} />
+            <View key={pm.id} style={[{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+              <View style={[s.iconBox, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name={pm.methodType === 'UPI' ? 'qr-code' : 'business'} size={18} color={colors.primary} />
               </View>
               <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={{ fontWeight: '800', color: C.text }}>
+                <Text style={{ fontWeight: '800', color: colors.text }}>
                   {pm.accountHolder} · {pm.countryCode} ({pm.currencyCode})
                 </Text>
-                <Text style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>
                   {pm.methodType === 'UPI'
                     ? pm.upiId || 'Saved UPI QR'
                     : `${pm.bankName ?? 'Bank'} · ${pm.accountNumber ?? ''} · ${pm.routingCode ?? ''}`}
                 </Text>
               </View>
               <Pressable onPress={() => onDelete(pm)} hitSlop={8}>
-                <Ionicons name="trash-outline" size={18} color={C.danger} />
+                <Ionicons name="trash-outline" size={18} color={colors.danger} />
               </Pressable>
             </View>
           ))}
         </Card>
 
         {/* Add New Country-Based Account */}
-        <Text style={s.section}>Add New Bank / UPI Account</Text>
+        <Text style={[s.section, { color: colors.text }]}>Add New Bank / UPI Account</Text>
         <Card>
-          <Text style={{ fontWeight: '700', color: C.muted, fontSize: 12, marginBottom: 8 }}>Select Country</Text>
+          <Text style={{ fontWeight: '700', color: colors.muted, fontSize: 12, marginBottom: 8 }}>Select Country</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
             {COUNTRIES.map((c) => {
               const active = c.code === country.code;
@@ -182,10 +184,14 @@ export default function BankAccounts() {
                     setCountry(c);
                     setMethodType(c.supportsUpi ? 'UPI' : 'BANK');
                   }}
-                  style={[s.countryPill, active && s.countryPillActive]}
+                  style={[
+                    s.countryPill,
+                    isLight && { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' },
+                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  ]}
                 >
                   <Text style={{ fontSize: 15 }}>{c.flag}</Text>
-                  <Text style={{ fontWeight: '800', fontSize: 12, color: active ? '#fff' : C.text, marginLeft: 5 }}>{c.name}</Text>
+                  <Text style={{ fontWeight: '800', fontSize: 12, color: active ? '#fff' : colors.text, marginLeft: 5 }}>{c.name}</Text>
                 </Pressable>
               );
             })}

@@ -251,14 +251,16 @@ function NavItem({
   );
 }
 
-export function Title({ children }: { children: React.ReactNode }) {
-  return <Text style={s.title}>{children}</Text>;
+export function Title({ children, style }: { children: React.ReactNode; style?: any }) {
+  const { colors } = useTheme();
+  return <Text style={[s.title, { color: colors.text }, style]}>{children}</Text>;
 }
 export function Sub({ children, style }: { children: React.ReactNode; style?: any }) {
-  return <Text style={[s.sub, style]}>{children}</Text>;
+  const { colors } = useTheme();
+  return <Text style={[s.sub, { color: colors.muted }, style]}>{children}</Text>;
 }
 
-/** Signature Screenshot 3 Pink-to-Violet Gradient Pill Button */
+/** Adaptive Primary Gradient Pill Button: Vibrant Orange-Coral in Light Mode, Violet-Pink in Dark Mode */
 export function Button({
   title,
   onPress,
@@ -274,9 +276,22 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'danger';
   style?: ViewStyle;
 }) {
+  const { isLight, colors } = useTheme();
   const isPrimary = variant === 'primary';
-  const bg = variant === 'danger' ? C.danger : 'rgba(139, 92, 246, 0.16)';
-  const fg = variant === 'secondary' ? '#E9D5FF' : '#FFFFFF';
+  const bg =
+    variant === 'danger'
+      ? colors.danger
+      : isLight
+        ? '#FFFFFF'
+        : 'rgba(139, 92, 246, 0.16)';
+  const fg =
+    variant === 'secondary'
+      ? isLight
+        ? colors.navy
+        : '#E9D5FF'
+      : '#FFFFFF';
+  const gradId = isLight ? 'ctaGradLight' : 'ctaGradDark';
+
   return (
     <Pressable
       onPress={() => {
@@ -286,10 +301,23 @@ export function Button({
       disabled={disabled || loading}
       style={({ pressed }) => [
         s.btn,
+        isPrimary &&
+          isLight && {
+            shadowColor: '#F97316',
+            shadowOpacity: 0.3,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 3,
+          },
         !isPrimary && {
           backgroundColor: bg,
-          borderWidth: 1,
-          borderColor: variant === 'danger' ? C.danger : 'rgba(167, 139, 250, 0.35)',
+          borderWidth: 1.2,
+          borderColor:
+            variant === 'danger'
+              ? colors.danger
+              : isLight
+                ? '#CBD5E1'
+                : 'rgba(167, 139, 250, 0.35)',
         },
         { opacity: disabled ? 0.45 : pressed ? 0.88 : 1, overflow: 'hidden' },
         style,
@@ -299,13 +327,21 @@ export function Button({
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 300 54">
             <Defs>
-              <LinearGradient id="ctaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <Stop offset="0%" stopColor="#E07AA8" />
-                <Stop offset="48%" stopColor="#A855F7" />
-                <Stop offset="100%" stopColor="#7C1BFF" />
-              </LinearGradient>
+              {isLight ? (
+                <LinearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                  <Stop offset="0%" stopColor="#FB923C" />
+                  <Stop offset="50%" stopColor="#F97316" />
+                  <Stop offset="100%" stopColor="#EA580C" />
+                </LinearGradient>
+              ) : (
+                <LinearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                  <Stop offset="0%" stopColor="#E07AA8" />
+                  <Stop offset="48%" stopColor="#A855F7" />
+                  <Stop offset="100%" stopColor="#7C1BFF" />
+                </LinearGradient>
+              )}
             </Defs>
-            <Rect x="0" y="0" width="300" height="54" fill="url(#ctaGrad)" />
+            <Rect x="0" y="0" width="300" height="54" fill={`url(#${gradId})`} />
           </Svg>
         </View>
       ) : null}
@@ -321,22 +357,56 @@ export function Button({
 }
 
 export function Field({ label, error, ...props }: TextInputProps & { label?: string; error?: string | null }) {
+  const { isLight, colors } = useTheme();
   return (
     <View style={{ marginBottom: 14 }}>
-      {label ? <Text style={s.label}>{label}</Text> : null}
-      <TextInput placeholderTextColor="#6E678A" {...props} style={[s.input, error ? { borderColor: C.danger } : null, props.style]} />
-      {error ? <Text style={s.error}>{error}</Text> : null}
+      {label ? <Text style={[s.label, { color: isLight ? '#334155' : '#B4AECB' }]}>{label}</Text> : null}
+      <TextInput
+        placeholderTextColor={isLight ? '#94A3B8' : '#6E678A'}
+        {...props}
+        style={[
+          s.input,
+          isLight && {
+            backgroundColor: '#FFFFFF',
+            borderColor: '#CBD5E1',
+            color: colors.text,
+          },
+          error ? { borderColor: colors.danger } : null,
+          props.style,
+        ]}
+      />
+      {error ? <Text style={[s.error, { color: colors.danger }]}>{error}</Text> : null}
     </View>
   );
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[s.card, style]}>{children}</View>;
+  const { isLight, colors } = useTheme();
+  return (
+    <View
+      style={[
+        s.card,
+        isLight && {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          shadowColor: '#0F1E3D',
+          shadowOpacity: 0.06,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
 export function ErrorText({ children }: { children?: string | null }) {
+  const { colors } = useTheme();
   if (!children) return null;
-  return <Text style={[s.error, { marginBottom: 12, fontSize: 14 }]}>{children}</Text>;
+  return <Text style={[s.error, { color: colors.danger, marginBottom: 12, fontSize: 14, fontWeight: '600' }]}>{children}</Text>;
 }
 
 export const LOCAL_ASSET_LOGOS: Record<string, any> = {
@@ -585,20 +655,37 @@ export function RunningTicker({
 }
 
 export function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { isLight, colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       style={[
         s.chip,
-        active && { backgroundColor: C.primary, borderColor: '#A78BFA' },
+        isLight && {
+          backgroundColor: '#FFFFFF',
+          borderColor: '#CBD5E1',
+        },
+        active && {
+          backgroundColor: colors.primary,
+          borderColor: isLight ? '#EA580C' : '#A78BFA',
+        },
       ]}
     >
-      <Text style={{ color: active ? '#FFFFFF' : '#CBD5E1', fontWeight: '700', fontSize: 13 }}>{label}</Text>
+      <Text
+        style={{
+          color: active ? '#FFFFFF' : isLight ? colors.navy : '#CBD5E1',
+          fontWeight: '700',
+          fontSize: 13,
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
 export function PinPad({ value, onChange, onBiometric }: { value: string; onChange: (v: string) => void; onBiometric?: () => void }) {
+  const { colors, isLight } = useTheme();
   const press = (k: string) => {
     Haptics.selectionAsync().catch(() => undefined);
     if (k === 'del') onChange(value.slice(0, -1));
@@ -610,13 +697,20 @@ export function PinPad({ value, onChange, onBiometric }: { value: string; onChan
     <View>
       <View style={s.dots}>
         {Array.from({ length: 6 }).map((_, i) => (
-          <View key={i} style={[s.dot, i < value.length && { backgroundColor: C.primary, borderColor: '#C4B5FD' }]} />
+          <View
+            key={i}
+            style={[
+              s.dot,
+              isLight && { borderColor: '#CBD5E1' },
+              i < value.length && { backgroundColor: colors.primary, borderColor: colors.primary },
+            ]}
+          />
         ))}
       </View>
       <View style={s.pad}>
         {keys.map((k, i) => (
-          <Pressable key={i} disabled={!k} onPress={() => press(k)} style={({ pressed }) => [s.key, pressed && k ? { backgroundColor: C.primaryLight } : null]}>
-            <Text style={s.keyText}>{k === 'del' ? '⌫' : k === 'bio' ? '👆' : k}</Text>
+          <Pressable key={i} disabled={!k} onPress={() => press(k)} style={({ pressed }) => [s.key, pressed && k ? { backgroundColor: colors.primaryLight } : null]}>
+            <Text style={[s.keyText, { color: colors.text }]}>{k === 'del' ? '⌫' : k === 'bio' ? '👆' : k}</Text>
           </Pressable>
         ))}
       </View>

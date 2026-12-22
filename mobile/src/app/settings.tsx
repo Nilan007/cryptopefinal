@@ -19,7 +19,7 @@ import { disableBiometricPin, enableBiometricPin, isBiometricEnabled } from '../
 export default function Settings() {
   const { profile, reloadProfile, logout } = useAuth();
   const { lang, setLang, t } = useT();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, colors } = useTheme();
 
   const [countryCode, setCountryCode] = useState(profile?.countryCode ?? 'IN');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(profile?.gender ?? 'male');
@@ -214,11 +214,11 @@ export default function Settings() {
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
           <ProfileAvatar avatarUrl={profile?.avatarUrl} gender={gender} name={profile?.name} size={64} />
           <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: '900', color: C.text }}>
+            <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }}>
               {selectedCountry.flag} {profile?.name}
             </Text>
-            <Text style={{ color: C.primary, fontWeight: '700', marginTop: 2 }}>{profile?.payId}</Text>
-            <Text style={{ color: C.muted, marginTop: 2, fontSize: 12 }}>
+            <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 2 }}>{profile?.payId}</Text>
+            <Text style={{ color: colors.muted, marginTop: 2, fontSize: 12 }}>
               {profile?.phone} · KYC: {profile?.kycStatus}
             </Text>
           </View>
@@ -232,17 +232,17 @@ export default function Settings() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: C.primaryLight,
+              backgroundColor: colors.primaryLight,
               borderWidth: 1,
-              borderColor: C.border,
+              borderColor: colors.border,
               paddingHorizontal: 12,
               paddingVertical: 8,
               borderRadius: 999,
               gap: 6,
             }}
           >
-            <Ionicons name="camera-outline" size={16} color={C.primary} />
-            <Text style={{ color: C.text, fontWeight: '700', fontSize: 12 }}>Camera</Text>
+            <Ionicons name="camera-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Camera</Text>
           </Pressable>
           <Pressable
             onPress={() => pickPhoto('gallery')}
@@ -250,17 +250,17 @@ export default function Settings() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: C.primaryLight,
+              backgroundColor: colors.primaryLight,
               borderWidth: 1,
-              borderColor: C.border,
+              borderColor: colors.border,
               paddingHorizontal: 12,
               paddingVertical: 8,
               borderRadius: 999,
               gap: 6,
             }}
           >
-            <Ionicons name="images-outline" size={16} color={C.primary} />
-            <Text style={{ color: C.text, fontWeight: '700', fontSize: 12 }}>
+            <Ionicons name="images-outline" size={16} color={colors.primary} />
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>
               {profile?.avatarUrl ? t('replacePhoto') : t('uploadPhoto')}
             </Text>
           </Pressable>

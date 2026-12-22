@@ -12,7 +12,7 @@ function AppShell() {
   const { isLight, colors } = useTheme();
   return (
     <>
-      <StatusBar style={isLight ? 'dark' : 'light'} />
+      <StatusBar style="light" />
       <UpdateModal />
       <View
         style={

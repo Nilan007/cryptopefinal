@@ -8,9 +8,11 @@ import { Button, C, Card, Chip, CpLogo, Screen } from '../components/ui';
 import { api, ReceiveInfo } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { buildPayQr } from '../lib/qr';
+import { useTheme } from '../lib/theme';
 
 export default function Receive() {
   const { profile } = useAuth();
+  const { colors, isLight } = useTheme();
   const [info, setInfo] = useState<ReceiveInfo | null>(null);
   const [tab, setTab] = useState<'payid' | number>('payid');
   const [copied, setCopied] = useState(false);
@@ -56,16 +58,16 @@ export default function Receive() {
       </View>
 
       {/* PhonePe MY QR Centered Card */}
-      <Text style={s.watermark}>MY QR</Text>
+      <Text style={[s.watermark, { color: isLight ? 'rgba(15, 30, 61, 0.25)' : 'rgba(196, 181, 253, 0.55)' }]}>MY QR</Text>
       <Card style={s.qrCard}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
           <CpLogo size={26} />
-          <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginLeft: 8 }}>
+          <Text style={{ fontWeight: '800', fontSize: 15, color: colors.text, marginLeft: 8 }}>
             {addr ? addr.label : `${profile?.name ?? 'CryptoPe'} · Self-Custody`}
           </Text>
         </View>
 
-        <View style={s.qrWrap}>
+        <View style={[s.qrWrap, isLight && { borderWidth: 1, borderColor: '#E2E8F0' }]}>
           {qrValue ? <QRCode value={qrValue} size={220} /> : null}
           <View style={s.qrCenterLogo}>
             <CpLogo size={42} />
@@ -76,20 +78,24 @@ export default function Receive() {
           onPress={() => copy(addr ? addr.address : profile?.payId ?? '')}
           style={{ flexDirection: 'row', alignItems: 'center', marginTop: 18 }}
         >
-          <Text selectable style={{ color: C.muted, fontWeight: '700', fontSize: 14, textAlign: 'center' }}>
+          <Text selectable style={{ color: colors.muted, fontWeight: '700', fontSize: 14, textAlign: 'center' }}>
             {addr ? addr.address : `CryptoPe ID: ${profile?.payId ?? ''}`}
           </Text>
-          <Text style={{ marginLeft: 6, color: C.primary, fontWeight: '800' }}>{copied ? '✓' : '📋'}</Text>
+          <Text style={{ marginLeft: 6, color: colors.primary, fontWeight: '800' }}>{copied ? '✓' : '📋'}</Text>
         </Pressable>
 
         {/* Side-by-side Copy & Share buttons */}
         <View style={s.btnRow}>
           <Pressable
             onPress={() => copy(addr ? addr.address : profile?.payId ?? '')}
-            style={({ pressed }) => [s.outlineBtn, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [
+              s.outlineBtn,
+              isLight && { backgroundColor: '#FFF7ED', borderColor: '#FDBA74' },
+              pressed && { opacity: 0.8 },
+            ]}
           >
-            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={17} color="#E9D5FF" />
-            <Text style={s.outlineBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
+            <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={17} color={isLight ? '#EA580C' : '#E9D5FF'} />
+            <Text style={[s.outlineBtnText, isLight && { color: '#EA580C' }]}>{copied ? 'Copied' : 'Copy'}</Text>
           </Pressable>
           <Pressable
             onPress={() =>
@@ -99,7 +105,12 @@ export default function Receive() {
                   : `Pay me on CryptoPe: ${profile?.payId}\n${payQr}`,
               })
             }
-            style={({ pressed }) => [s.outlineBtn, s.shareBtn, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [
+              s.outlineBtn,
+              s.shareBtn,
+              isLight && { backgroundColor: '#F97316', borderColor: '#EA580C' },
+              pressed && { opacity: 0.85 },
+            ]}
           >
             <Ionicons name="share-social-outline" size={17} color="#FFFFFF" />
             <Text style={[s.outlineBtnText, { color: '#FFFFFF' }]}>Share</Text>
@@ -108,9 +119,9 @@ export default function Receive() {
       </Card>
 
       {addr ? (
-        <Card style={{ backgroundColor: 'rgba(239, 68, 68, 0.14)', borderColor: 'rgba(239, 68, 68, 0.38)' }}>
-          <Text style={{ color: C.danger, fontWeight: '700' }}>Send only {addr.asset} on {addr.label}</Text>
-          <Text style={{ color: C.text, marginTop: 4, fontSize: 12 }}>
+        <Card style={{ backgroundColor: isLight ? '#FEF2F2' : 'rgba(239, 68, 68, 0.14)', borderColor: isLight ? '#FECACA' : 'rgba(239, 68, 68, 0.38)' }}>
+          <Text style={{ color: colors.danger, fontWeight: '700' }}>Send only {addr.asset} on {addr.label}</Text>
+          <Text style={{ color: colors.text, marginTop: 4, fontSize: 12 }}>
             Funds arrive directly in your own {addr.walletProvider} wallet on-chain.
           </Text>
         </Card>

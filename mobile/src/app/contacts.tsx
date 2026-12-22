@@ -23,6 +23,7 @@ import {
   getContactPrefs,
   setContactPref,
 } from '../lib/contactPrefs';
+import { useTheme } from '../lib/theme';
 
 const AVATAR_COLORS = ['#0284C7', '#4F46E5', '#059669', '#D97706', '#0891B2', '#7C3AED'];
 
@@ -74,6 +75,7 @@ interface ContactEntry {
 }
 
 export default function Contacts() {
+  const { colors, isLight } = useTheme();
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [prefs, setPrefs] = useState<ContactPrefMap>({});
@@ -240,9 +242,9 @@ export default function Contacts() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
-        <View style={s.header}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.navy }}>
+        <View style={[s.header, { backgroundColor: colors.navy, borderBottomColor: colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 10 }}>
             <Pressable
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
@@ -251,9 +253,9 @@ export default function Contacts() {
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: 'rgba(255,255,255,0.08)',
+                backgroundColor: 'rgba(255,255,255,0.12)',
                 borderWidth: 1,
-                borderColor: 'rgba(167,139,250,0.28)',
+                borderColor: 'rgba(255,255,255,0.22)',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
@@ -262,26 +264,26 @@ export default function Contacts() {
               <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.title} numberOfLines={1}>Send Money</Text>
-              <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={2}>
+              <Text style={[s.title, { color: '#FFFFFF' }]} numberOfLines={1}>Send Money</Text>
+              <Text style={{ fontSize: 12, color: '#CBD5E1' }} numberOfLines={2}>
                 Paid addresses auto-save here · Tap to chat & view details
               </Text>
             </View>
-            <Pressable onPress={() => router.push('/pay')} style={[s.newPayBtn, { flexShrink: 0 }]}>
+            <Pressable onPress={() => router.push('/pay')} style={[s.newPayBtn, { backgroundColor: colors.primary, flexShrink: 0 }]}>
               <Ionicons name="wallet-outline" size={15} color="#fff" />
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, marginLeft: 5 }} numberOfLines={1}>
                 Pay Addr
               </Text>
             </Pressable>
           </View>
-          <View style={s.searchBox}>
-            <Ionicons name="search" size={18} color={C.muted} style={{ marginRight: 8 }} />
+          <View style={[s.searchBox, { backgroundColor: isLight ? '#FFFFFF' : C.bg, borderColor: isLight ? '#E2E8F0' : C.border }]}>
+            <Ionicons name="search" size={18} color={colors.muted} style={{ marginRight: 8 }} />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search name, nickname, Pay ID, or wallet..."
               placeholderTextColor="#94A3B8"
-              style={{ flex: 1, height: 44, fontSize: 14, color: C.text }}
+              style={{ flex: 1, height: 44, fontSize: 14, color: colors.text }}
             />
             {search ? (
               <Pressable onPress={() => setSearch('')}>
@@ -347,7 +349,7 @@ export default function Contacts() {
                     })
               }
               onLongPress={() => openMenu(c)}
-              style={s.card}
+              style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
               <View style={[s.avatar, { backgroundColor: color }]}>
                 <Text style={{ color: '#fff', fontWeight: '900', fontSize: 17 }}>
@@ -355,11 +357,11 @@ export default function Contacts() {
                 </Text>
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: C.text }} numberOfLines={1}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }} numberOfLines={1}>
                   {c.countryCode ? `${countryFlag(c.countryCode)} ` : ''}
                   {displayName}
                 </Text>
-                <Text style={{ fontSize: 12, color: C.primary, fontWeight: '600', marginTop: 1 }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '600', marginTop: 1 }} numberOfLines={1}>
                   {c.subtitle}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>

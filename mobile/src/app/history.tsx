@@ -7,10 +7,12 @@ import { BottomNav, C, Chip, fmtInr, StatusBadge } from '../components/ui';
 import { api, Tx } from '../lib/api';
 import { countryFlag } from '../lib/countries';
 import { txTitle } from '../lib/format';
+import { useTheme } from '../lib/theme';
 
 type Filter = 'ALL' | 'OUT' | 'IN' | 'PROCESSING' | 'FAILED';
 
 export default function History() {
+  const { colors, isLight } = useTheme();
   const [items, setItems] = useState<Tx[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,9 +61,9 @@ export default function History() {
   }, [filtered]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
-        <View style={s.header}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.navy }}>
+        <View style={[s.header, { backgroundColor: colors.navy }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
             <Pressable
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
@@ -70,25 +72,25 @@ export default function History() {
                 width: 36,
                 height: 36,
                 borderRadius: 18,
-                backgroundColor: 'rgba(255,255,255,0.08)',
+                backgroundColor: 'rgba(255,255,255,0.12)',
                 borderWidth: 1,
-                borderColor: 'rgba(167,139,250,0.28)',
+                borderColor: 'rgba(255,255,255,0.22)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
               <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
             </Pressable>
-            <Text style={[s.title, { marginBottom: 0 }]}>History</Text>
+            <Text style={[s.title, { color: '#FFFFFF', marginBottom: 0 }]}>History</Text>
           </View>
-          <View style={s.searchBox}>
-            <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
+          <View style={[s.searchBox, { backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: isLight ? '#E2E8F0' : 'rgba(167,139,250,0.28)' }]}>
+            <Ionicons name="search" size={16} color={isLight ? '#64748B' : '#94A3B8'} style={{ marginRight: 8 }} />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search name, Pay ID, tx hash, coin..."
-              placeholderTextColor="#9CA3AF"
-              style={{ flex: 1, fontSize: 14, color: C.text, height: 42 }}
+              placeholderTextColor="#94A3B8"
+              style={{ flex: 1, fontSize: 14, color: isLight ? colors.navy : '#FFFFFF', height: 42 }}
             />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
@@ -110,9 +112,10 @@ export default function History() {
       <FlatList
         data={filtered}
         keyExtractor={(t) => t.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 }}
         refreshControl={
           <RefreshControl
+            tintColor={colors.primary}
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);
@@ -124,42 +127,57 @@ export default function History() {
         onEndReached={() => (cursor && filtered.length >= 30 ? load(cursor).catch(() => undefined) : undefined)}
         ListHeaderComponent={
           monthLabel ? (
-            <Text style={{ fontSize: 12, fontWeight: '800', color: C.muted, letterSpacing: 0.8, marginBottom: 8 }}>{monthLabel}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.muted, letterSpacing: 0.8, marginBottom: 8 }}>{monthLabel}</Text>
           ) : undefined
         }
         ListEmptyComponent={
-          <Text style={{ textAlign: 'center', color: C.muted, marginTop: 48 }}>No matching transactions yet</Text>
+          <Text style={{ textAlign: 'center', color: colors.muted, marginTop: 48 }}>No matching transactions yet</Text>
         }
         renderItem={({ item: t }) => (
           <Pressable
             onPress={() => router.push({ pathname: '/result', params: { id: t.id } })}
-            style={s.row}
+            style={[
+              s.row,
+              isLight && {
+                backgroundColor: '#FFFFFF',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                marginBottom: 10,
+                borderBottomWidth: 0,
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+              },
+            ]}
           >
-            <View style={s.dirCircle}>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: C.text }}>{t.direction === 'IN' ? '↙' : '↗'}</Text>
+            <View style={[s.dirCircle, { backgroundColor: t.direction === 'IN' ? 'rgba(22,163,74,0.14)' : colors.primaryLight }]}>
+              <Ionicons
+                name={t.direction === 'IN' ? 'arrow-down' : 'arrow-up'}
+                size={18}
+                color={t.direction === 'IN' ? colors.success : colors.primary}
+              />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={{ fontSize: 11, color: C.muted }}>{t.direction === 'IN' ? 'Received from' : 'Paid to'}</Text>
+              <Text style={{ fontSize: 11, color: colors.muted }}>{t.direction === 'IN' ? 'Received from' : 'Paid to'}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Text style={{ fontSize: 13 }}>{countryFlag(t.direction === 'IN' ? t.from?.countryCode : t.to?.countryCode)}</Text>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: C.text }} numberOfLines={1}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }} numberOfLines={1}>
                   {txTitle(t)}
                 </Text>
               </View>
-              <Text style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
+              <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>
                 {new Date(t.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: t.direction === 'IN' ? C.success : C.text }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: t.direction === 'IN' ? colors.success : colors.text }}>
                 {t.direction === 'IN' ? '+ ' : ''}
                 {t.amount} {t.asset}
               </Text>
               {t.inrValue !== null && t.inrValue !== undefined ? (
-                <Text style={{ fontSize: 11, color: C.muted, marginTop: 1 }}>{fmtInr(t.inrValue)}</Text>
+                <Text style={{ fontSize: 11, color: colors.muted, marginTop: 1 }}>{fmtInr(t.inrValue)}</Text>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, gap: 6 }}>
-                <Text style={{ fontSize: 11, color: C.muted }}>
+                <Text style={{ fontSize: 11, color: colors.muted }}>
                   {t.direction === 'IN' ? 'Credited' : 'Debited'} · {t.network ?? 'CPay'}
                 </Text>
                 <StatusBadge status={t.status} />

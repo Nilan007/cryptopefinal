@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { AssetIcon, BottomNav, Button, C, Card, Chip, ErrorText, Field, Screen, shortAddr } from '../components/ui';
 import { api, Asset, FiatCurrency, Network, PayoutMethod, PreparedSwap, SwapRecord, TickerItem } from '../lib/api';
 import { requestWalletApproval } from '../lib/walletConnect';
+import { useTheme } from '../lib/theme';
 
 const ASSET_NETWORKS: Record<Asset, Network[]> = {
   USDT: ['BSC', 'TRON'],
@@ -25,6 +26,7 @@ const ROUTES: { id: SwapRoute; name: string; desc: string; feePct: number; badge
 ];
 
 export default function Swap() {
+  const { colors, isLight } = useTheme();
   const [currencies, setCurrencies] = useState<FiatCurrency[]>([]);
   const [assets, setAssets] = useState<TickerItem[]>([]);
   const [treasury, setTreasury] = useState<Record<string, string>>({});
@@ -158,8 +160,8 @@ export default function Swap() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={['top']} style={{ backgroundColor: colors.navy }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
@@ -168,9 +170,9 @@ export default function Swap() {
               width: 36,
               height: 36,
               borderRadius: 18,
-              backgroundColor: 'rgba(255,255,255,0.08)',
+              backgroundColor: 'rgba(255,255,255,0.12)',
               borderWidth: 1,
-              borderColor: 'rgba(167,139,250,0.28)',
+              borderColor: 'rgba(255,255,255,0.22)',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
@@ -182,7 +184,7 @@ export default function Swap() {
             <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }} numberOfLines={1}>
               Swap Crypto ↔ Money
             </Text>
-            <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+            <Text style={{ color: '#CBD5E1', fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
               25 Global Currencies · CryptoPe Direct (0% Fee) or Aggregators
             </Text>
           </View>
@@ -191,15 +193,15 @@ export default function Swap() {
 
       <Screen>
         {notice ? (
-          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.35)' }}>
-            <Text style={{ color: C.success, fontWeight: '700' }}>{notice}</Text>
+          <Card style={{ backgroundColor: isLight ? '#F0FDF4' : 'rgba(34, 197, 94, 0.14)', borderColor: isLight ? '#BBF7D0' : 'rgba(34, 197, 94, 0.35)' }}>
+            <Text style={{ color: colors.success, fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}
         <ErrorText>{error}</ErrorText>
 
         {/* Crypto & Currency Selection */}
         <Card>
-          <Text style={s.sectionLabel}>1. Select Crypto & Network</Text>
+          <Text style={[s.sectionLabel, { color: colors.text }]}>1. Select Crypto & Network</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
             {(['USDT', 'BNB', 'BTC', 'SOL'] as Asset[]).map((a) => (
               <Chip
@@ -227,41 +229,49 @@ export default function Swap() {
             style={{ fontSize: 24, fontWeight: '900', height: 56 }}
           />
 
-          <Text style={s.sectionLabel}>2. Receive Currency (Top 25 Currencies)</Text>
-          <View style={s.searchBox}>
-            <Ionicons name="search" size={16} color={C.muted} style={{ marginRight: 6 }} />
+          <Text style={[s.sectionLabel, { color: colors.text }]}>2. Receive Currency (Top 25 Currencies)</Text>
+          <View style={[s.searchBox, isLight && { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' }]}>
+            <Ionicons name="search" size={16} color={colors.muted} style={{ marginRight: 6 }} />
             <TextInput
               value={fiatSearch}
               onChangeText={setFiatSearch}
               placeholder="Search INR, AED, USD, EUR, GBP, SGD, SAR..."
               placeholderTextColor="#94A3B8"
-              style={{ flex: 1, height: 38, fontSize: 13, color: C.text }}
+              style={{ flex: 1, height: 38, fontSize: 13, color: colors.text }}
             />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 8, gap: 8 }}>
             {filteredCurrencies.map((c) => {
               const active = c.code === activeCurrency.code;
               return (
-                <Pressable key={c.code} onPress={() => setFiat(c.code)} style={[s.fiatPill, active && s.fiatPillActive]}>
+                <Pressable
+                  key={c.code}
+                  onPress={() => setFiat(c.code)}
+                  style={[
+                    s.fiatPill,
+                    isLight && { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' },
+                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  ]}
+                >
                   <Text style={{ fontSize: 14 }}>{c.flag}</Text>
-                  <Text style={{ fontWeight: '800', fontSize: 13, color: active ? '#fff' : C.text, marginLeft: 5 }}>{c.code}</Text>
+                  <Text style={{ fontWeight: '800', fontSize: 13, color: active ? '#fff' : colors.text, marginLeft: 5 }}>{c.code}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
 
-          <View style={s.payoutBox}>
+          <View style={[s.payoutBox, isLight && { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 12, color: C.muted, fontWeight: '700' }}>
+              <Text style={{ fontSize: 12, color: colors.muted, fontWeight: '700' }}>
                 You receive ({activeCurrency.flag} {activeCurrency.name})
               </Text>
               <AssetIcon asset={asset} size={22} logo={assetTicker?.logo} />
             </View>
-            <Text style={{ fontSize: 28, fontWeight: '900', color: C.success, marginTop: 4 }}>
+            <Text style={{ fontSize: 28, fontWeight: '900', color: colors.success, marginTop: 4 }}>
               {activeCurrency.symbol}
               {receiveFiat.toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 })} {activeCurrency.code}
             </Text>
-            <Text style={{ fontSize: 11, color: C.muted, marginTop: 4 }}>
+            <Text style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>
               1 {asset} ≈ {activeCurrency.symbol}
               {liveRate.toLocaleString('en-IN', { maximumFractionDigits: 2 })} {activeCurrency.code} · Fee ({selectedRoute.feePct}%): {activeCurrency.symbol}
               {feeFiat.toFixed(2)}
@@ -270,9 +280,9 @@ export default function Swap() {
 
           {/* Saved Bank / UPI Payout Accounts */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <Text style={s.sectionLabel}>3. Payout Bank / UPI</Text>
+            <Text style={[s.sectionLabel, { color: colors.text }]}>3. Payout Bank / UPI</Text>
             <Pressable onPress={() => router.push('/bank-accounts')}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: C.primary }}>+ Manage Bank / UPI</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>+ Manage Bank / UPI</Text>
             </Pressable>
           </View>
           {savedPayouts.length > 0 ? (
@@ -295,24 +305,24 @@ export default function Swap() {
         </Card>
 
         {/* Conversion Method: CryptoPay Direct OR Aggregators */}
-        <Text style={{ fontSize: 14, fontWeight: '800', color: C.text, marginBottom: 8 }}>4. Choose Swap Provider (CryptoPe or Aggregator)</Text>
+        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text, marginBottom: 8 }}>4. Choose Swap Provider (CryptoPe or Aggregator)</Text>
         <Card style={{ paddingVertical: 4 }}>
           {ROUTES.map((r, i) => (
             <Pressable
               key={r.id}
               onPress={() => setRoute(r.id)}
-              style={[s.provRow, i > 0 && { borderTopWidth: 1, borderTopColor: C.border }]}
+              style={[s.provRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
             >
               <Ionicons
                 name={route === r.id ? 'radio-button-on' : 'radio-button-off'}
                 size={20}
-                color={route === r.id ? C.primary : C.muted}
+                color={route === r.id ? colors.primary : colors.muted}
               />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontWeight: '800', color: C.text }}>{r.name}</Text>
-                  <View style={{ backgroundColor: r.id === 'cryptopay' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(139, 92, 246, 0.18)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                    <Text style={{ fontSize: 9, fontWeight: '800', color: r.id === 'cryptopay' ? C.success : C.muted }}>{r.badge}</Text>
+                  <Text style={{ fontWeight: '800', color: colors.text }}>{r.name}</Text>
+                  <View style={{ backgroundColor: r.id === 'cryptopay' ? 'rgba(34, 197, 94, 0.2)' : colors.primaryLight, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                    <Text style={{ fontSize: 9, fontWeight: '800', color: r.id === 'cryptopay' ? colors.success : colors.primary }}>{r.badge}</Text>
                   </View>
                 </View>
                 <Text style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{r.desc}</Text>

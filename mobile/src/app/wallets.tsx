@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomNav, Button, C, Card, Chip, ErrorText, Field, fmtLocal, Screen, shortAddr, Sub, Title } from '../components/ui';
 import { api, Balances, LinkedWallet, Network, WalletSlot } from '../lib/api';
+import { useTheme } from '../lib/theme';
 import {
   connectWallet,
   disconnectWalletConnect,
@@ -56,6 +57,7 @@ function WalletLogo({ logo, size = 42 }: { logo: ImageSourcePropType; size?: num
 }
 
 export default function Wallets() {
+  const { colors, isLight } = useTheme();
   const [selectedSlot, setSelectedSlot] = useState<WalletSlot>(1);
   const [wallets, setWallets] = useState<LinkedWallet[]>([]);
   const [bal, setBal] = useState<Balances | null>(null);
@@ -235,7 +237,7 @@ export default function Wallets() {
   const selectedChain = CHAINS.find((c) => c.id === chain) ?? CHAINS[0];
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -247,36 +249,36 @@ export default function Wallets() {
               flexDirection: 'row',
               alignItems: 'center',
               flexShrink: 0,
-              backgroundColor: 'rgba(139, 92, 246, 0.2)',
+              backgroundColor: isLight ? '#FFF7ED' : 'rgba(139, 92, 246, 0.2)',
               borderWidth: 1,
-              borderColor: 'rgba(167, 139, 250, 0.4)',
+              borderColor: isLight ? '#F97316' : 'rgba(167, 139, 250, 0.4)',
               paddingHorizontal: 10,
               paddingVertical: 6,
               borderRadius: 999,
             }}
           >
-            {checkingBal ? <ActivityIndicator size="small" color="#E9D5FF" /> : <Ionicons name="refresh" size={14} color="#E9D5FF" />}
-            <Text style={{ color: '#E9D5FF', fontSize: 11, fontWeight: '700', marginLeft: 5 }}>Check Balance</Text>
+            {checkingBal ? <ActivityIndicator size="small" color={isLight ? '#EA580C' : '#E9D5FF'} /> : <Ionicons name="refresh" size={14} color={isLight ? '#EA580C' : '#E9D5FF'} />}
+            <Text style={{ color: isLight ? '#EA580C' : '#E9D5FF', fontSize: 11, fontWeight: '800', marginLeft: 5 }}>Check Balance</Text>
           </Pressable>
         </View>
         <Sub>Connect all 4 networks (BNB · Bitcoin · TRON · Solana) across up to 4 self-custody wallets so anyone can pay you via your Pay ID on any chain.</Sub>
 
         {notice ? (
-          <Card style={{ backgroundColor: 'rgba(34, 197, 94, 0.14)', borderColor: 'rgba(34, 197, 94, 0.4)' }}>
-            <Text style={{ color: '#4ADE80', fontWeight: '700' }}>{notice}</Text>
+          <Card style={{ backgroundColor: isLight ? '#F0FDF4' : 'rgba(34, 197, 94, 0.14)', borderColor: isLight ? '#BBF7D0' : 'rgba(34, 197, 94, 0.4)' }}>
+            <Text style={{ color: colors.success, fontWeight: '700' }}>{notice}</Text>
           </Card>
         ) : null}
         <ErrorText>{error}</ErrorText>
 
         {/* All 4 Networks Setup Checklist (BNB, BTC, TRON, SOL) */}
-        <Card style={{ borderColor: linkedNetworkCount === 4 ? 'rgba(16,185,129,0.45)' : 'rgba(245,158,11,0.45)', marginBottom: 14 }}>
+        <Card style={{ borderColor: linkedNetworkCount === 4 ? 'rgba(16,185,129,0.45)' : isLight ? '#FDBA74' : 'rgba(245,158,11,0.45)', marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13.5 }}>
+            <Text style={{ color: colors.text, fontWeight: '900', fontSize: 13.5 }}>
               4-Network Receive Setup ({linkedNetworkCount}/4 Connected)
             </Text>
             {networkFilter !== 'ALL' ? (
               <Pressable onPress={() => setNetworkFilter('ALL')}>
-                <Text style={{ color: '#C4B5FD', fontSize: 11, fontWeight: '800' }}>Show All</Text>
+                <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>Show All</Text>
               </Pressable>
             ) : null}
           </View>
@@ -297,9 +299,9 @@ export default function Wallets() {
                     width: '48.2%',
                     borderRadius: 14,
                     padding: 10,
-                    backgroundColor: isSelected ? `${net.color}24` : 'rgba(255,255,255,0.04)',
+                    backgroundColor: isSelected ? `${net.color}1F` : isLight ? '#F8FAFC' : 'rgba(255,255,255,0.04)',
                     borderWidth: 1,
-                    borderColor: isSelected ? net.color : linkedRow ? 'rgba(16,185,129,0.4)' : C.border,
+                    borderColor: isSelected ? net.color : linkedRow ? 'rgba(16,185,129,0.45)' : colors.border,
                   }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -307,10 +309,10 @@ export default function Wallets() {
                     <Ionicons
                       name={linkedRow ? 'checkmark-circle' : 'add-circle-outline'}
                       size={16}
-                      color={linkedRow ? '#10B981' : C.muted}
+                      color={linkedRow ? '#10B981' : colors.muted}
                     />
                   </View>
-                  <Text style={{ color: linkedRow ? '#E2E8F0' : C.muted, fontSize: 10.5, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
+                  <Text style={{ color: linkedRow ? colors.text : colors.muted, fontSize: 10.5, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>
                     {linkedRow ? shortAddr(linkedRow.address) : `Tap · ${net.hint}`}
                   </Text>
                 </Pressable>
@@ -359,7 +361,7 @@ export default function Wallets() {
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.78}
-            style={{ flex: 1, minWidth: 0, fontWeight: '800', fontSize: 14, color: C.text }}
+            style={{ flex: 1, minWidth: 0, fontWeight: '800', fontSize: 14, color: colors.text }}
           >
             {slotMeta.name} ({slotMeta.colorName}) · Linked
           </Text>
@@ -371,23 +373,23 @@ export default function Wallets() {
                 alignItems: 'center',
                 flexShrink: 0,
                 gap: 4,
-                backgroundColor: 'rgba(239, 68, 68, 0.16)',
+                backgroundColor: isLight ? '#FEF2F2' : 'rgba(239, 68, 68, 0.16)',
                 borderWidth: 1,
-                borderColor: 'rgba(239, 68, 68, 0.4)',
+                borderColor: isLight ? '#FCA5A5' : 'rgba(239, 68, 68, 0.4)',
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
               }}
             >
-              <Ionicons name="power-outline" size={13} color="#F87171" />
-              <Text style={{ color: '#F87171', fontSize: 11, fontWeight: '800' }}>Disconnect</Text>
+              <Ionicons name="power-outline" size={13} color={isLight ? '#DC2626' : '#F87171'} />
+              <Text style={{ color: isLight ? '#DC2626' : '#F87171', fontSize: 11, fontWeight: '800' }}>Disconnect</Text>
             </Pressable>
           ) : null}
         </View>
 
-        <Card style={{ borderColor: slotMeta.border }}>
+        <Card style={{ borderColor: isLight ? colors.border : slotMeta.border }}>
           {slotWallets.length === 0 ? (
-            <Text style={{ color: C.muted }}>
+            <Text style={{ color: colors.muted }}>
               {slotMeta.name} is empty. Pick any wallet app below or paste a public address to connect it.
             </Text>
           ) : (
@@ -398,7 +400,7 @@ export default function Wallets() {
                   key={`${w.walletSlot}-${w.chain}`}
                   style={[
                     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
-                    i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
+                    i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
                   ]}
                 >
                   {app ? (
@@ -419,36 +421,36 @@ export default function Wallets() {
                     </View>
                   )}
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '800', color: C.text }}>
+                    <Text style={{ fontWeight: '800', color: colors.text }}>
                       {w.chain} · {w.label || w.walletProvider}
                     </Text>
-                    <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }}>{shortAddr(w.address)}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{shortAddr(w.address)}</Text>
                   </View>
                   <Pressable onPress={() => onUnlink(w)} hitSlop={8}>
-                    <Ionicons name="trash-outline" size={18} color="#F87171" />
+                    <Ionicons name="trash-outline" size={18} color={colors.danger} />
                   </Pressable>
                 </View>
               );
             })
           )}
           {wcConnected ? (
-            <View style={{ borderTopWidth: 1, borderTopColor: C.border, paddingTop: 10, marginTop: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ color: C.success, fontWeight: '700', fontSize: 12 }}>● Live WalletConnect: {wcConnected}</Text>
+            <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 6, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={{ color: colors.success, fontWeight: '700', fontSize: 12 }}>● Live WalletConnect: {wcConnected}</Text>
               <Pressable onPress={onDisconnectWc}>
-                <Text style={{ color: C.muted, fontWeight: '700', fontSize: 12 }}>Disconnect</Text>
+                <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 12 }}>Disconnect</Text>
               </Pressable>
             </View>
           ) : null}
         </Card>
 
         {/* All Market Wallets via WalletConnect v2 */}
-        <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>
+        <Text style={{ fontWeight: '800', fontSize: 15, color: colors.text, marginBottom: 8 }}>
           Connect to {slotMeta.name} ({WALLET_APPS.length}+ Wallets)
         </Text>
         {!hasWalletConnectProjectId() ? (
-          <Card style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', borderColor: 'rgba(245, 158, 11, 0.4)' }}>
-            <Text style={{ fontWeight: '700', color: '#FDE68A' }}>WalletConnect Ready</Text>
-            <Text style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
+          <Card style={{ backgroundColor: isLight ? '#FFFBEB' : 'rgba(245, 158, 11, 0.14)', borderColor: 'rgba(245, 158, 11, 0.4)' }}>
+            <Text style={{ fontWeight: '700', color: isLight ? '#B45309' : '#FDE68A' }}>WalletConnect Ready</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
               Set EXPO_PUBLIC_WC_PROJECT_ID in mobile/.env, or link your public wallet address below.
             </Text>
           </Card>
@@ -458,21 +460,21 @@ export default function Wallets() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: 'rgba(19, 15, 36, 0.92)',
+            backgroundColor: isLight ? '#FFFFFF' : 'rgba(19, 15, 36, 0.92)',
             borderRadius: 14,
             paddingHorizontal: 12,
             borderWidth: 1,
-            borderColor: C.border,
+            borderColor: colors.border,
             marginBottom: 12,
           }}
         >
-          <Ionicons name="search" size={18} color={C.muted} style={{ marginRight: 8 }} />
+          <Ionicons name="search" size={18} color={colors.muted} style={{ marginRight: 8 }} />
           <TextInput
             value={walletSearch}
             onChangeText={setWalletSearch}
-            placeholder="Search Trust, MetaMask, Phantom, OKX, Ledger..."
-            placeholderTextColor="#7E7899"
-            style={{ flex: 1, height: 44, fontSize: 14, color: C.text }}
+            placeholder="Search Trust, MetaMask, Phantom, OKX, TronLink..."
+            placeholderTextColor="#94A3B8"
+            style={{ flex: 1, height: 44, fontSize: 14, color: colors.text }}
           />
         </View>
 
@@ -484,30 +486,30 @@ export default function Wallets() {
               disabled={connecting !== null}
               style={[
                 { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-                i > 0 && { borderTopWidth: 1, borderTopColor: C.border },
+                i > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
               ]}
             >
               <WalletLogo logo={app.logo} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '800', fontSize: 14, color: C.text }}>{app.name}</Text>
-                <Text style={{ color: C.muted, fontSize: 11, marginTop: 2 }}>{app.subtitle}</Text>
+                <Text style={{ fontWeight: '800', fontSize: 14, color: colors.text }}>{app.name}</Text>
+                <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>{app.subtitle}</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={{ color: '#C4B5FD', fontWeight: '800', fontSize: 12 }}>
+                <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 12 }}>
                   {connecting === app.id ? 'Opening…' : `Link #${selectedSlot}`}
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color="#C4B5FD" style={{ marginLeft: 2 }} />
+                <Ionicons name="chevron-forward" size={16} color={colors.primary} style={{ marginLeft: 2 }} />
               </View>
             </Pressable>
           ))}
         </Card>
 
         {/* Manual public address linking into Selected Slot */}
-        <Text style={{ fontWeight: '800', fontSize: 15, color: C.text, marginBottom: 8 }}>
+        <Text style={{ fontWeight: '800', fontSize: 15, color: colors.text, marginBottom: 8 }}>
           Or Link Public Address to {slotMeta.name}
         </Text>
         <Card>
-          <Text style={{ fontWeight: '600', color: C.muted, marginBottom: 8, fontSize: 12 }}>Network</Text>
+          <Text style={{ fontWeight: '600', color: colors.muted, marginBottom: 8, fontSize: 12 }}>Network</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
             {CHAINS.map((c) => (
               <Chip key={c.id} label={c.label} active={chain === c.id} onPress={() => setChain(c.id)} />

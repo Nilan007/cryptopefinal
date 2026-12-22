@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AssetIcon, BottomNav, Button, C, Card, Chip, ErrorText, Field, fmtLocal, Screen, shortAddr } from '../components/ui';
 import { api, Asset, Balances, Network, WalletSlot } from '../lib/api';
+import { useTheme } from '../lib/theme';
 
 type Resolved =
   | { kind: 'user'; payId: string | null; name: string | null; networks: Network[]; addresses: Partial<Record<Network, string>> }
@@ -18,6 +19,7 @@ const SLOT_COLORS: Record<'navy' | 'orange' | 'tether' | 'violet', { bg: string;
 };
 
 export default function Pay() {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{
     to?: string;
     amount?: string;
@@ -122,12 +124,12 @@ export default function Pay() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Screen>
         {/* Multi-Wallet Picker (Up to 4 Wallets — wraps cleanly on any screen size) */}
         {walletCards.length > 0 ? (
           <View style={{ marginBottom: 14 }}>
-            <Text style={{ fontWeight: '700', color: '#B4AECB', marginBottom: 8, fontSize: 13 }}>Select Wallet to Pay From</Text>
+            <Text style={{ fontWeight: '700', color: colors.muted, marginBottom: 8, fontSize: 13 }}>Select Wallet to Pay From</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {walletCards.map((wc) => {
                 const active = wc.slot === walletSlot;
@@ -176,9 +178,9 @@ export default function Pay() {
               <Text style={{ fontWeight: '800', color: '#E9D5FF', fontSize: 18 }}>{(resolved.name ?? '?').charAt(0).toUpperCase()}</Text>
             </View>
             <View style={{ marginLeft: 12, flex: 1 }}>
-              <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }} numberOfLines={1}>{resolved.name ?? 'CryptoPe user'} ✓</Text>
-              <Text style={{ color: C.muted }} numberOfLines={1}>{resolved.payId}</Text>
-              <Text style={{ color: recipientMissingWallet ? '#F87171' : C.success, fontSize: 12, marginTop: 2, fontWeight: '600' }}>
+              <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>{resolved.name ?? 'CryptoPe user'} ✓</Text>
+              <Text style={{ color: colors.muted }} numberOfLines={1}>{resolved.payId}</Text>
+              <Text style={{ color: recipientMissingWallet ? colors.danger : colors.success, fontSize: 12, marginTop: 2, fontWeight: '600' }}>
                 {recipientMissingWallet
                   ? 'Has not linked a wallet yet'
                   : network
