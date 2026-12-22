@@ -409,7 +409,7 @@ export async function listAllUsersAdmin(search?: string, page = 1, limit = 50) {
       currency_code: string | null;
       gender: string | null;
       id_proof_type: string | null;
-      id_proof_last4: string | null;
+      has_id_number: boolean;
       has_id_doc: boolean;
       kyc_status: string;
       status: string;
@@ -419,7 +419,8 @@ export async function listAllUsersAdmin(search?: string, page = 1, limit = 50) {
       gold_ug: string;
     }>(
       `SELECT u.id, u.name, u.pay_id, u.phone, u.country_code, u.currency_code, u.gender,
-              u.id_proof_type, u.id_proof_last4, (u.id_proof_doc_data IS NOT NULL) AS has_id_doc,
+              u.id_proof_type, (u.id_proof_number_enc IS NOT NULL) AS has_id_number,
+              (u.id_proof_doc_data IS NOT NULL) AS has_id_doc,
               u.kyc_status, u.status, u.created_at,
               (SELECT COUNT(*) FROM linked_wallets w WHERE w.user_id = u.id)::text AS wallet_count,
               (SELECT COUNT(*) FROM swaps s WHERE s.user_id = u.id)::text AS swap_count,
@@ -448,7 +449,7 @@ export async function listAllUsersAdmin(search?: string, page = 1, limit = 50) {
       currencyCode: r.currency_code ?? 'INR',
       gender: r.gender,
       idProofType: r.id_proof_type,
-      idProofMasked: r.id_proof_last4 ? `•••• ${r.id_proof_last4}` : null,
+      idProofMasked: r.has_id_number ? 'Encrypted ✓' : null,
       hasIdProofDoc: Boolean(r.has_id_doc),
       kycStatus: r.kyc_status,
       status: r.status,

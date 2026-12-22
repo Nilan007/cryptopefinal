@@ -511,7 +511,9 @@ export async function requestWalletApproval(
     throw new Error('WalletConnect is not configured. Please update the app.');
   }
 
-  // Use existing persistent WalletConnect v2 session; if expired/missing, auto-connect to the user's linked wallet
+  // Use existing live WalletConnect v2 session; verify it's actually alive via ping (2.5s timeout),
+  // otherwise cleanly disconnect stale session and auto-reconnect to the user's connected wallet!
+  const client = await getSignClient();
   let session = await getActiveSession();
   const hasNeededNamespace = (s: SessionTypes.Struct | null) =>
     Boolean(
@@ -520,6 +522,17 @@ export async function requestWalletApproval(
           (req.kind === 'solana' && s.namespaces.solana) ||
           (req.kind === 'tron' && s.namespaces.tron)),
     );
+
+  if (session && hasNeededNamespace(session)) {
+    const alive = await Promise.race([
+      client.ping({ topic: session.topic }).then(() => true).catch(() => false),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 2500)),
+    ]);
+    if (!alive) {
+      await client.disconnect({ topic: session.topic, reason: { code: 6000, message: 'Stale session' } }).catch(() => undefined);
+      session = null;
+    }
+  }
 
   if (!hasNeededNamespace(session)) {
     await connectWallet(provider);
@@ -532,7 +545,13 @@ export async function requestWalletApproval(
     );
   }
 
-  const client = await getSignClient();
+  const withTimeout = <T,>(p: Promise<T>, ms = 60000): Promise<T> =>
+    Promise.race([
+      p,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`${app.name} did not respond in time. Please try again or reconnect your wallet.`)), ms),
+      ),
+    ]);
 
   if (req.kind === 'evm' && session.namespaces.eip155) {
     // Ensure we request on a chainId approved in the active session (default BSC eip155:56)
@@ -544,7 +563,7 @@ export async function requestWalletApproval(
       request: { method: 'eth_sendTransaction', params: [req.tx] },
     });
     await openWalletAppForApproval(provider, session);
-    const txHash = await promise;
+    const txHash = await withTimeout(promise);
     return { mode: 'walletconnect', txHash };
   }
 
@@ -555,7 +574,7 @@ export async function requestWalletApproval(
       request: { method: 'solana_signAndSendTransaction', params: { transaction: req.transaction } },
     });
     await openWalletAppForApproval(provider, session);
-    const res = await promise;
+    const res = await withTimeout(promise);
     const txHash = typeof res === 'string' ? res : res?.signature;
     return { mode: 'walletconnect', txHash };
   }
@@ -567,7 +586,7 @@ export async function requestWalletApproval(
       request: { method: 'tron_signTransaction', params: { address: req.from, transaction: { transaction: req.unsignedTx } } },
     });
     await openWalletAppForApproval(provider, session);
-    const res = await promise;
+    const res = await withTimeout(promise);
     const txHash = res?.txID ?? res?.result?.txID;
     return { mode: 'walletconnect', txHash };
   }
