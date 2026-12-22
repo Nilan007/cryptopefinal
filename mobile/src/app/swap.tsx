@@ -160,11 +160,32 @@ export default function Swap() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
-        <View style={{ paddingHorizontal: 18, paddingVertical: 14 }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>Swap Crypto ↔ Money</Text>
-          <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 2 }}>
-            25 Global Currencies · CryptoPe Direct (0% Fee) or Aggregators
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+            hitSlop={10}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: 'rgba(255,255,255,0.08)',
+              borderWidth: 1,
+              borderColor: 'rgba(167,139,250,0.28)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }} numberOfLines={1}>
+              Swap Crypto ↔ Money
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+              25 Global Currencies · CryptoPe Direct (0% Fee) or Aggregators
+            </Text>
+          </View>
         </View>
       </SafeAreaView>
 

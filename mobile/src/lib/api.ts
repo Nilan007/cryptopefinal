@@ -267,6 +267,7 @@ export interface TickerItem {
   name: string;
   inr: number;
   usd: number;
+  change1h?: number;
   change24h: number;
   logo?: string;
   localPrice?: number;

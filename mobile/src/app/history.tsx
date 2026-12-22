@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { BottomNav, C, Chip, fmtInr, StatusBadge } from '../components/ui';
 import { api, Tx } from '../lib/api';
 import { countryFlag } from '../lib/countries';
@@ -61,7 +62,25 @@ export default function History() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
         <View style={s.header}>
-          <Text style={s.title}>History</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+              hitSlop={10}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: 'rgba(255,255,255,0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(167,139,250,0.28)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            </Pressable>
+            <Text style={[s.title, { marginBottom: 0 }]}>History</Text>
+          </View>
           <View style={s.searchBox}>
             <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
             <TextInput

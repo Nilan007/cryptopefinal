@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import {
   AssetIcon,
   BottomNav,
@@ -95,6 +95,25 @@ function ActionPill({
   );
 }
 
+const GAUGE_ASSET_PALETTE: Record<string, { light: string; main: string; dark: string }> = {
+  USDT: { light: '#6EE7B7', main: '#10B981', dark: '#047857' },
+  BNB: { light: '#FDE047', main: '#F59E0B', dark: '#B45309' },
+  BTC: { light: '#FDBA74', main: '#F97316', dark: '#C2410C' },
+  SOL: { light: '#D8B4FE', main: '#8B5CF6', dark: '#5B21B6' },
+};
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy - r * Math.sin(rad) };
+}
+
+function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
+  const start = polarToCartesian(cx, cy, r, startDeg);
+  const end = polarToCartesian(cx, cy, r, endDeg);
+  const largeArc = Math.abs(startDeg - endDeg) > 180 ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
 function WalletBalanceCard({
   card,
   sym,
@@ -118,6 +137,50 @@ function WalletBalanceCard({
   const providerApp = WALLET_APPS.find((w) => w.id === card.provider);
   const whole = Math.floor(card.totalLocal).toLocaleString('en-IN');
   const frac = (card.totalLocal % 1).toFixed(2).slice(1);
+
+  // Build proportional 3D arc segments from actual assets held in this wallet
+  const heldAssets = (card.assets ?? [])
+    .map((a) => ({
+      asset: a.asset,
+      val: Number(a.localValue ?? a.inrValue ?? 0),
+    }))
+    .filter((a) => a.val > 0)
+    .sort((a, b) => b.val - a.val);
+
+  const totalHeld = heldAssets.reduce((sum, a) => sum + a.val, 0);
+  const cx = 140;
+  const cy = 140;
+  const r = 98;
+  const gapDeg = heldAssets.length > 1 ? 8 : 0;
+  const totalSweep = 180 - gapDeg * Math.max(0, heldAssets.length - 1);
+
+  let cursorDeg = 180;
+  const segments =
+    totalHeld > 0
+      ? heldAssets.map((item) => {
+          const rawPct = (item.val / totalHeld) * 100;
+          const sweep = Math.max(12, (item.val / totalHeld) * totalSweep);
+          const startDeg = cursorDeg;
+          const endDeg = Math.max(0, cursorDeg - sweep);
+          const midDeg = (startDeg + endDeg) / 2;
+          cursorDeg = Math.max(0, endDeg - gapDeg);
+          const pal = GAUGE_ASSET_PALETTE[item.asset] ?? {
+            light: '#93C5FD',
+            main: colors.gauge1,
+            dark: '#1D4ED8',
+          };
+          const labelPt = polarToCartesian(cx, cy, r + 24, midDeg);
+          return {
+            asset: item.asset,
+            pct: Math.round(rawPct),
+            startDeg,
+            endDeg,
+            midDeg,
+            pal,
+            labelPt,
+          };
+        })
+      : [];
 
   return (
     <View style={{ width, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 8 }}>
@@ -177,56 +240,142 @@ function WalletBalanceCard({
         </Pressable>
       </View>
 
-      {/* Floating Segmented Semi-Circle Arc Gauge (Screenshot 2 Style — Zero Box!) */}
-      <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 10, height: 158 }}>
-        <Svg width={254} height={144} viewBox="0 0 260 148">
-          {/* Segment 1: Vibrant Orange (left-to-top arc) */}
+      {/* 3D Meaningful Proportional Semi-Circle Arc Gauge */}
+      <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 4, height: 174 }}>
+        <Svg width={280} height={162} viewBox="0 0 280 162">
+          <Defs>
+            {segments.map((seg) => (
+              <LinearGradient key={`g-${seg.asset}`} id={`gauge3d-${card.slot}-${seg.asset}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <Stop offset="0%" stopColor={seg.pal.light} />
+                <Stop offset="52%" stopColor={seg.pal.main} />
+                <Stop offset="100%" stopColor={seg.pal.dark} />
+              </LinearGradient>
+            ))}
+          </Defs>
+
+          {/* 3D Recessed Track Base */}
           <Path
-            d="M 28 134 A 102 102 0 0 1 142 29"
-            stroke={colors.gauge1}
-            strokeWidth={22}
+            d={describeArc(cx, cy + 2, r, 180, 0)}
+            stroke={isLight ? 'rgba(15, 30, 61, 0.10)' : 'rgba(255, 255, 255, 0.08)'}
+            strokeWidth={24}
             strokeLinecap="round"
             fill="none"
           />
-          {/* Segment 2: Deep Navy / Electric Violet (top-right arc) */}
-          <Path
-            d="M 164 34 A 102 102 0 0 1 215 74"
-            stroke={colors.gauge2}
-            strokeWidth={22}
-            strokeLinecap="round"
-            fill="none"
-          />
-          {/* Segment 3: Cool Slate / Cyan (right arc) */}
-          <Path
-            d="M 225 95 A 102 102 0 0 1 232 134"
-            stroke={colors.gauge3}
-            strokeWidth={22}
-            strokeLinecap="round"
-            fill="none"
-          />
+
+          {segments.length > 0 ? (
+            segments.map((seg) => {
+              const dMain = describeArc(cx, cy, r, seg.startDeg, seg.endDeg);
+              const dShadow = describeArc(cx, cy + 4, r, seg.startDeg, seg.endDeg);
+              const dHighlight = describeArc(cx, cy - 4, r + 2, Math.max(seg.endDeg + 3, seg.startDeg - 2), Math.min(seg.startDeg - 3, seg.endDeg + 2));
+              return (
+                <Fragment key={seg.asset}>
+                  {/* 3D Drop Shadow */}
+                  <Path
+                    d={dShadow}
+                    stroke={seg.pal.dark}
+                    strokeOpacity={isLight ? 0.25 : 0.45}
+                    strokeWidth={24}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  {/* Main 3D Gradient Tube */}
+                  <Path
+                    d={dMain}
+                    stroke={`url(#gauge3d-${card.slot}-${seg.asset})`}
+                    strokeWidth={21}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  {/* Specular Gloss Rim */}
+                  <Path
+                    d={dHighlight}
+                    stroke="#FFFFFF"
+                    strokeOpacity={0.34}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  {/* Percentage Label outside the arc */}
+                  {seg.pct >= 6 ? (
+                    <SvgText
+                      x={seg.labelPt.x}
+                      y={seg.labelPt.y}
+                      fill={seg.pal.main}
+                      fontSize={10.5}
+                      fontWeight="900"
+                      textAnchor="middle"
+                      alignmentBaseline="middle"
+                    >
+                      {`${seg.asset} ${seg.pct}%`}
+                    </SvgText>
+                  ) : null}
+                </Fragment>
+              );
+            })
+          ) : (
+            /* Fallback 3D Empty Track Accent */
+            <Path
+              d={describeArc(cx, cy, r, 180, 0)}
+              stroke={isLight ? '#CBD5E1' : 'rgba(139, 92, 246, 0.35)'}
+              strokeWidth={18}
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
         </Svg>
 
-        {/* Centered Hero Balance inside the floating arc */}
-        <View style={{ position: 'absolute', bottom: 14, alignItems: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.2}
-              style={{ color: colors.text, fontSize: 34, fontWeight: '900', letterSpacing: -0.8 }}
-            >
-              {sym}
-              {whole}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 18, fontWeight: '800' }}>{frac}</Text>
-          </View>
-          <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>
+        {/* Anti-Stretch Centered Hero Balance inside the 3D arc */}
+        <View style={{ position: 'absolute', bottom: 16, width: 168, alignItems: 'center' }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.45}
+            maxFontSizeMultiplier={1.15}
+            style={{ color: colors.text, fontSize: 32, fontWeight: '900', letterSpacing: -0.8, textAlign: 'center', width: '100%' }}
+          >
+            {sym}
+            {whole}
+            <Text style={{ color: colors.muted, fontSize: 17, fontWeight: '800' }}>{frac}</Text>
+          </Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={{ color: colors.muted, fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' }}
+          >
             Total Balance · {countryFlagStr} {currencyCode}
           </Text>
         </View>
       </View>
 
-      {/* Floating 3-Column Metrics Strip (Screenshot 2 Style) */}
+      {/* Asset Breakdown Legend Pills (when holding assets) */}
+      {segments.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 2, marginBottom: 4 }}>
+          {segments.map((seg) => (
+            <View
+              key={seg.asset}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: isLight ? '#F8FAFC' : 'rgba(255,255,255,0.06)',
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+              }}
+            >
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: seg.pal.main }} />
+              <Text style={{ color: colors.text, fontSize: 10.5, fontWeight: '800' }}>
+                {seg.asset} {seg.pct}%
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {/* Floating 3-Column Metrics Strip */}
       <View
         style={{
           flexDirection: 'row',
@@ -238,9 +387,14 @@ function WalletBalanceCard({
           borderTopColor: colors.border,
         }}
       >
-        <View style={{ flex: 1, alignItems: 'center' }}>
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
           <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>Crypto</Text>
-          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 2 }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: '900', marginTop: 2 }}
+          >
             {card.usdtEquivalent.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT
           </Text>
           <View style={{ width: 22, height: 3, borderRadius: 99, backgroundColor: colors.gauge1, marginTop: 5 }} />
@@ -248,9 +402,14 @@ function WalletBalanceCard({
 
         <View style={{ width: 1, height: 32, backgroundColor: colors.border }} />
 
-        <View style={{ flex: 1, alignItems: 'center' }}>
+        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
           <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>Network</Text>
-          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 2 }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ color: colors.text, fontSize: 13.5, fontWeight: '900', marginTop: 2 }}
+          >
             {card.chains.join(' · ')}
           </Text>
           <View style={{ width: 22, height: 3, borderRadius: 99, backgroundColor: colors.gauge2, marginTop: 5 }} />
@@ -619,58 +778,8 @@ export default function Home() {
           <View style={{ paddingHorizontal: CARD_HORIZONTAL_PAD, marginTop: 18 }}>
             {error ? <Text style={{ color: '#F87171', marginBottom: 10 }}>{error}</Text> : null}
 
-            {/* Last Transactions */}
+            {/* Pro-Grade "My investments" Portfolio Allocation Bar + 1H Movement Sparkline Cards */}
             <View style={s.sectionHead}>
-              <Text style={[s.sectionTitle, { color: colors.text }]}>Last transactions</Text>
-              <Pressable onPress={() => router.push('/history')}>
-                <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>See all ›</Text>
-              </Pressable>
-            </View>
-
-            <View style={[s.glassCard, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
-              {recent.length === 0 ? (
-                <Text style={{ color: C.muted, paddingVertical: 8, textAlign: 'center', fontSize: 13 }}>
-                  No transactions yet — tap Send to pay any CryptoPe user
-                </Text>
-              ) : (
-                recent.map((txItem, i) => {
-                  const peerFlag = countryFlag(txItem.direction === 'IN' ? txItem.from?.countryCode : txItem.to?.countryCode);
-                  const isIn = txItem.direction === 'IN';
-                  return (
-                    <Pressable
-                      key={txItem.id}
-                      onPress={() => router.push({ pathname: '/result', params: { id: txItem.id } })}
-                      style={[s.txRow, i > 0 && { borderTopWidth: 1, borderTopColor: 'rgba(139, 92, 246, 0.14)' }]}
-                    >
-                      <View style={[s.txAvatar, { backgroundColor: isIn ? 'rgba(34, 197, 94, 0.18)' : 'rgba(139, 92, 246, 0.2)' }]}>
-                        <Ionicons name={isIn ? 'arrow-down' : 'arrow-up'} size={17} color={isIn ? C.success : '#C4B5FD'} />
-                      </View>
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                          <Text style={{ fontSize: 13 }}>{peerFlag}</Text>
-                          <Text style={s.txName} numberOfLines={1}>
-                            {txTitle(txItem)}
-                          </Text>
-                        </View>
-                        <Text style={s.txSub}>
-                          {isIn ? 'Received' : 'Transfer'} · {txItem.network ?? 'Mainnet'}
-                        </Text>
-                      </View>
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={[s.txAmt, { color: isIn ? C.success : '#FFFFFF' }]}>
-                          {isIn ? '+' : '-'}
-                          {txItem.amount} {txItem.asset}
-                        </Text>
-                        <StatusBadge status={txItem.status} />
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </View>
-
-            {/* Pro-Grade "My investments" Portfolio Allocation Bar + Sparkline & Bar-Chart Cards */}
-            <View style={[s.sectionHead, { marginTop: 18 }]}>
               <Text style={[s.sectionTitle, { color: colors.text }]}>My investments</Text>
               <Pressable onPress={() => router.push('/wallets')}>
                 <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>Portfolio ›</Text>
@@ -680,23 +789,23 @@ export default function Home() {
             {/* Segmented Portfolio Allocation Bar */}
             {(() => {
               const ASSET_COLORS: Record<string, string> = {
-                BTC: '#F59E0B',
-                BNB: '#EAB308',
-                SOL: '#A855F7',
+                BTC: '#F97316',
+                BNB: '#F59E0B',
+                SOL: '#8B5CF6',
                 USDT: '#10B981',
               };
               const list = bal?.assets ?? [];
               const totalVal = list.reduce((sum, item) => sum + (item.localValue ?? item.inrValue ?? 0), 0);
               if (totalVal <= 0) return null;
               return (
-                <View style={[s.glassCard, { marginBottom: 12, paddingVertical: 12 }]}>
+                <View style={[s.glassCard, { marginBottom: 12, paddingVertical: 12 }, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <Text style={{ color: '#C4B5FD', fontSize: 11, fontWeight: '800', letterSpacing: 0.6 }}>
+                    <Text style={{ color: isLight ? colors.muted : '#C4B5FD', fontSize: 11, fontWeight: '800', letterSpacing: 0.6 }}>
                       PORTFOLIO ALLOCATION
                     </Text>
-                    <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>{fmtLocal(totalVal, sym)}</Text>
+                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '900' }}>{fmtLocal(totalVal, sym)}</Text>
                   </View>
-                  <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)', gap: 2 }}>
+                  <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: isLight ? '#E2E8F0' : 'rgba(255,255,255,0.08)', gap: 2 }}>
                     {list.map((item) => {
                       const val = item.localValue ?? item.inrValue ?? 0;
                       const pct = totalVal > 0 ? (val / totalVal) * 100 : 0;
@@ -721,7 +830,7 @@ export default function Home() {
                       return (
                         <View key={item.asset} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: ASSET_COLORS[item.asset] ?? C.primary }} />
-                          <Text style={{ color: '#E2DCF5', fontSize: 10.5, fontWeight: '700' }}>
+                          <Text style={{ color: isLight ? colors.text : '#E2DCF5', fontSize: 10.5, fontWeight: '700' }}>
                             {item.asset} {pct.toFixed(0)}%
                           </Text>
                         </View>
@@ -735,9 +844,10 @@ export default function Home() {
             <View style={s.investGrid}>
               {(bal?.assets ?? []).map((a) => {
                 const mk = ticker.find((item) => item.asset === a.asset);
-                const chg = mk?.change24h ?? 0;
-                const up = chg >= 0;
-                const lineColor = up ? '#34D399' : '#FB7185';
+                // Color & direction driven by past 1-hour movement
+                const chg1h = mk?.change1h ?? mk?.change24h ?? 0;
+                const up = chg1h >= 0;
+                const lineColor = up ? '#10B981' : '#F43F5E';
                 const price = mk?.localPrice ?? a.localPrice ?? a.inrPrice ?? 0;
                 const valLocal = a.localValue ?? a.inrValue ?? 0;
                 const totalPort = (bal?.assets ?? []).reduce((s0, x) => s0 + (x.localValue ?? x.inrValue ?? 0), 0);
@@ -752,14 +862,26 @@ export default function Home() {
                         ? qtyNum.toFixed(4)
                         : '0';
 
-                // Deterministic meaningful sparkline + volume bar heights driven by 24h trend
+                // 1-hour difference on user's holding (or 1 unit rate diff if not held)
+                const baseForDiff = a.linked && qtyNum > 0 ? valLocal : price;
+                const diff1h = baseForDiff > 0 ? baseForDiff * (chg1h / (100 + chg1h)) : 0;
+                const absDiff = Math.abs(diff1h);
+                const diffFmt = `${diff1h >= 0 ? '+' : '-'}${sym}${absDiff.toLocaleString('en-IN', {
+                  minimumFractionDigits: absDiff < 100 ? 2 : 0,
+                  maximumFractionDigits: absDiff < 100 ? 2 : 0,
+                })}`;
+                const rateFmt = `${sym}${price.toLocaleString('en-IN', {
+                  maximumFractionDigits: price < 200 ? 2 : 0,
+                })}`;
+
+                // Sparkline + volume bars colored green/red based on past 1-hour movement
                 const seed = a.asset.charCodeAt(0) % 5;
                 const pts = up
                   ? [30 - seed, 27, 29, 22 + seed, 24, 16, 18, 10, 12, 6]
                   : [8 + seed, 12, 10, 17, 15, 22, 19, 26, 24, 30];
                 const barHeights = [8, 13, 10, 16, 12, 18, 14, 20, 15, 19].map((h, idx) => ((h + seed * 2 + idx) % 18) + 5);
                 const wSvg = 150;
-                const hSvg = 38;
+                const hSvg = 34;
                 const lineD = pts
                   .map((y, i) => `${i === 0 ? 'M' : 'L'} ${((i / (pts.length - 1)) * wSvg).toFixed(1)} ${y.toFixed(1)}`)
                   .join(' ');
@@ -777,19 +899,19 @@ export default function Home() {
                   >
                     {!isLight ? (
                       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 175">
+                        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 195">
                           <Defs>
                             <LinearGradient id={`inv-${a.asset}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                              <Stop offset="0%" stopColor="#261A52" stopOpacity="0.9" />
+                              <Stop offset="0%" stopColor={up ? '#132A2E' : '#2E1627'} stopOpacity="0.92" />
                               <Stop offset="100%" stopColor="#0E0A1D" stopOpacity="0.98" />
                             </LinearGradient>
                           </Defs>
-                          <Rect x="0" y="0" width="180" height="175" fill={`url(#inv-${a.asset})`} />
+                          <Rect x="0" y="0" width="180" height="195" fill={`url(#inv-${a.asset})`} />
                         </Svg>
                       </View>
                     ) : null}
 
-                    {/* Top Row: Logo + Name + 24h Badge */}
+                    {/* Top Row: Logo + Symbol + Past 1-Hour Badge */}
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                         <AssetIcon asset={a.asset} size={24} logo={logoByAsset[a.asset]} />
@@ -804,34 +926,59 @@ export default function Home() {
                       </View>
                       <View
                         style={{
-                          backgroundColor: up ? 'rgba(52,211,153,0.16)' : 'rgba(251,113,133,0.16)',
+                          backgroundColor: up ? 'rgba(16,185,129,0.16)' : 'rgba(244,63,94,0.16)',
                           paddingHorizontal: 6,
                           paddingVertical: 2,
                           borderRadius: 999,
                         }}
                       >
-                        <Text style={{ color: lineColor, fontSize: 9.5, fontWeight: '900' }}>
-                          {up ? '▲' : '▼'} {Math.abs(chg).toFixed(1)}%
+                        <Text style={{ color: lineColor, fontSize: 9, fontWeight: '900' }}>
+                          1H {up ? '▲' : '▼'} {Math.abs(chg1h).toFixed(2)}%
                         </Text>
                       </View>
                     </View>
 
-                    {/* Holdings Value + Clean Quantity */}
-                    <View style={{ marginTop: 10 }}>
-                      <Text style={{ color: colors.text, fontSize: 17, fontWeight: '900' }} numberOfLines={1}>
-                        {a.linked && qtyNum > 0
-                          ? fmtLocal(valLocal, sym)
-                          : `${sym}${price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}`}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginTop: 1 }} numberOfLines={1}>
-                        {a.linked && qtyNum > 0
-                          ? `${qtyFmt} ${a.asset}`
-                          : `1 ${a.asset} · Market`}
-                      </Text>
+                    {/* Actual Live Rate + My Holdings + 1H Difference */}
+                    <View style={{ marginTop: 8 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                        <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '700' }}>Rate</Text>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.75}
+                          style={{ color: colors.text, fontSize: 11.5, fontWeight: '800', maxWidth: '72%' }}
+                        >
+                          {rateFmt}
+                        </Text>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 4 }}>
+                        <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '700' }}>Holding</Text>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.75}
+                          style={{ color: colors.text, fontSize: 13.5, fontWeight: '900', maxWidth: '68%' }}
+                        >
+                          {a.linked && qtyNum > 0 ? fmtLocal(valLocal, sym) : `${sym}0`}
+                        </Text>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 3 }}>
+                        <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '700' }} numberOfLines={1}>
+                          {a.linked && qtyNum > 0 ? `${qtyFmt} ${a.asset}` : `0 ${a.asset}`}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{ color: lineColor, fontSize: 10, fontWeight: '900' }}
+                        >
+                          {diffFmt}
+                        </Text>
+                      </View>
                     </View>
 
-                    {/* Mini Sparkline Area + Volume Bar Chart */}
-                    <View style={{ marginTop: 8 }}>
+                    {/* Mini Sparkline Area + Volume Bar Chart (1H Red/Green) */}
+                    <View style={{ marginTop: 6 }}>
                       <Svg width="100%" height={hSvg} viewBox={`0 0 ${wSvg} ${hSvg}`}>
                         <Defs>
                           <LinearGradient id={`spark-${a.asset}`} x1="0" y1="0" x2="0" y2="1">
@@ -859,14 +1006,14 @@ export default function Home() {
                     {/* Bottom Portfolio Share / Action Bar */}
                     <View style={{ marginTop: 6 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text style={{ color: '#8E88A8', fontSize: 9.5, fontWeight: '700' }}>
+                        <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '700' }}>
                           {a.linked && qtyNum > 0 ? `${sharePct}% of wallet` : 'Not linked'}
                         </Text>
-                        <Text style={{ color: '#C4B5FD', fontSize: 9.5, fontWeight: '800' }}>
+                        <Text style={{ color: isLight ? colors.primary : '#C4B5FD', fontSize: 9.5, fontWeight: '800' }}>
                           {a.linked ? 'Manage ›' : 'Link ›'}
                         </Text>
                       </View>
-                      <View style={{ height: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 4, overflow: 'hidden' }}>
+                      <View style={{ height: 3, borderRadius: 999, backgroundColor: isLight ? '#E2E8F0' : 'rgba(255,255,255,0.08)', marginTop: 4, overflow: 'hidden' }}>
                         <View style={{ width: `${Math.max(sharePct, a.linked ? 6 : 0)}%`, height: '100%', backgroundColor: lineColor, borderRadius: 999 }} />
                       </View>
                     </View>
@@ -877,19 +1024,19 @@ export default function Home() {
 
             {/* Connect Wallet Strip (5 Bundled Official Wallet PNG Icons) */}
             <View style={[s.sectionHead, { marginTop: 20 }]}>
-              <Text style={s.sectionTitle}>{t('connectWallet')}</Text>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>{t('connectWallet')}</Text>
               <Pressable onPress={() => router.push('/wallets')}>
-                <Text style={s.sectionLink}>300+ Wallets ›</Text>
+                <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>300+ Wallets ›</Text>
               </Pressable>
             </View>
-            <View style={s.glassCard}>
+            <View style={[s.glassCard, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 {featuredWallets.map((w) => (
                   <Pressable key={w.id} onPress={() => router.push('/wallets')} style={{ alignItems: 'center', width: '18.5%' }}>
-                    <View style={s.walletLogoBox}>
+                    <View style={[s.walletLogoBox, isLight && { borderWidth: 1, borderColor: '#E2E8F0' }]}>
                       <Image source={w.logo} style={{ width: 36, height: 36, borderRadius: 10 }} resizeMode="contain" />
                     </View>
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: '#B4AECB', marginTop: 6 }} numberOfLines={1}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.muted, marginTop: 6 }} numberOfLines={1}>
                       {w.name.split(' ')[0]}
                     </Text>
                   </Pressable>
@@ -898,20 +1045,77 @@ export default function Home() {
             </View>
 
             {/* AI Pulse Compact Banner */}
-            <Pressable onPress={() => router.push('/news')} style={[s.glassCard, { marginTop: 14, borderColor: 'rgba(167, 139, 250, 0.35)' }]}>
+            <Pressable
+              onPress={() => router.push('/news')}
+              style={[
+                s.glassCard,
+                { marginTop: 14, borderColor: isLight ? '#E2E8F0' : 'rgba(167, 139, 250, 0.35)' },
+                isLight && { backgroundColor: '#FFFFFF' },
+              ]}
+            >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View style={s.aiBadge}>
+                  <View style={[s.aiBadge, { backgroundColor: colors.primary }]}>
                     <Ionicons name="sparkles" size={13} color="#FFFFFF" />
                   </View>
-                  <Text style={{ color: '#E9D5FF', fontSize: 12, fontWeight: '800' }}>{t('aiPulse')}</Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{t('aiPulse')}</Text>
                 </View>
-                <Text style={{ color: '#A78BFA', fontSize: 11, fontWeight: '700' }}>Top 10 News ›</Text>
+                <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700' }}>Top 10 News ›</Text>
               </View>
-              <Text style={{ color: '#C4B5FD', fontSize: 12, lineHeight: 18 }} numberOfLines={2}>
+              <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }} numberOfLines={2}>
                 {aiPulse ?? 'Tap to read today’s Top 10 fresh crypto news headlines (updated every 24h).'}
               </Text>
             </Pressable>
+
+            {/* Last Transactions — Moved cleanly to the Bottom of Home */}
+            <View style={[s.sectionHead, { marginTop: 22 }]}>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>Last transactions</Text>
+              <Pressable onPress={() => router.push('/history')}>
+                <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>See all ›</Text>
+              </Pressable>
+            </View>
+
+            <View style={[s.glassCard, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
+              {recent.length === 0 ? (
+                <Text style={{ color: colors.muted, paddingVertical: 8, textAlign: 'center', fontSize: 13 }}>
+                  No transactions yet — tap Send to pay any CryptoPe user
+                </Text>
+              ) : (
+                recent.map((txItem, i) => {
+                  const peerFlag = countryFlag(txItem.direction === 'IN' ? txItem.from?.countryCode : txItem.to?.countryCode);
+                  const isIn = txItem.direction === 'IN';
+                  return (
+                    <Pressable
+                      key={txItem.id}
+                      onPress={() => router.push({ pathname: '/result', params: { id: txItem.id } })}
+                      style={[s.txRow, i > 0 && { borderTopWidth: 1, borderTopColor: isLight ? '#E2E8F0' : 'rgba(139, 92, 246, 0.14)' }]}
+                    >
+                      <View style={[s.txAvatar, { backgroundColor: isIn ? 'rgba(34, 197, 94, 0.18)' : isLight ? 'rgba(249, 115, 22, 0.14)' : 'rgba(139, 92, 246, 0.2)' }]}>
+                        <Ionicons name={isIn ? 'arrow-down' : 'arrow-up'} size={17} color={isIn ? C.success : isLight ? colors.primary : '#C4B5FD'} />
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 12 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <Text style={{ fontSize: 13 }}>{peerFlag}</Text>
+                          <Text style={[s.txName, { color: colors.text }]} numberOfLines={1}>
+                            {txTitle(txItem)}
+                          </Text>
+                        </View>
+                        <Text style={[s.txSub, { color: colors.muted }]}>
+                          {isIn ? 'Received' : 'Transfer'} · {txItem.network ?? 'Mainnet'}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={[s.txAmt, { color: isIn ? C.success : colors.text }]}>
+                          {isIn ? '+' : '-'}
+                          {txItem.amount} {txItem.asset}
+                        </Text>
+                        <StatusBadge status={txItem.status} />
+                      </View>
+                    </Pressable>
+                  );
+                })
+              )}
+            </View>
           </View>
         </ScrollView>
       </SafeAreaView>

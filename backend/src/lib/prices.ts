@@ -4,13 +4,14 @@ import { redis } from './redis';
 import { logger } from './logger';
 
 const CACHE_KEY = 'prices:inr';
-const TICKER_CACHE_KEY = 'prices:ticker:v2';
+const TICKER_CACHE_KEY = 'prices:ticker:v3';
 
 export interface TickerItem {
   asset: Asset;
   name: string;
   inr: number;
   usd: number;
+  change1h: number;
   change24h: number;
   logo: string;
 }
@@ -23,17 +24,17 @@ const FALLBACK_LOGOS: Record<Asset, string> = {
 };
 
 const FALLBACK_TICKER: TickerItem[] = [
-  { asset: 'BTC', name: 'Bitcoin', inr: 8250000, usd: 95000, change24h: 1.84, logo: FALLBACK_LOGOS.BTC },
-  { asset: 'BNB', name: 'BNB', inr: 56200, usd: 648, change24h: 0.92, logo: FALLBACK_LOGOS.BNB },
-  { asset: 'SOL', name: 'Solana', inr: 16400, usd: 189, change24h: 3.15, logo: FALLBACK_LOGOS.SOL },
-  { asset: 'USDT', name: 'Tether USD', inr: 86.8, usd: 1.0, change24h: 0.01, logo: FALLBACK_LOGOS.USDT },
+  { asset: 'BTC', name: 'Bitcoin', inr: 8250000, usd: 95000, change1h: 0.32, change24h: 1.84, logo: FALLBACK_LOGOS.BTC },
+  { asset: 'BNB', name: 'BNB', inr: 56200, usd: 648, change1h: -0.18, change24h: 0.92, logo: FALLBACK_LOGOS.BNB },
+  { asset: 'SOL', name: 'Solana', inr: 16400, usd: 189, change1h: 0.64, change24h: 3.15, logo: FALLBACK_LOGOS.SOL },
+  { asset: 'USDT', name: 'Tether USD', inr: 86.8, usd: 1.0, change1h: 0.01, change24h: 0.01, logo: FALLBACK_LOGOS.USDT },
 ];
 
 function cgHeaders(): Record<string, string> {
   return config.COINGECKO_API_KEY ? { 'x-cg-demo-api-key': config.COINGECKO_API_KEY } : {};
 }
 
-/** Live crypto ticker using CoinGecko API key: live INR, USD, 24h change, and official crypto logo URLs. Cached 45s. */
+/** Live crypto ticker using CoinGecko API key: live INR, USD, 1h & 24h change, and official crypto logo URLs. Cached 45s. */
 export async function getMarketTicker(): Promise<{ updatedAt: string; items: TickerItem[] }> {
   const cached = await redis.get(TICKER_CACHE_KEY);
   if (cached) return JSON.parse(cached);
@@ -41,11 +42,11 @@ export async function getMarketTicker(): Promise<{ updatedAt: string; items: Tic
   const ids = ASSETS.map((a) => ASSET_META[a].coingeckoId).join(',');
   try {
     const [inrRes, usdRes] = await Promise.all([
-      fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=inr&ids=${ids}`, {
+      fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=inr&ids=${ids}&price_change_percentage=1h,24h`, {
         headers: cgHeaders(),
         signal: AbortSignal.timeout(5000),
       }),
-      fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}`, {
+      fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&price_change_percentage=1h,24h`, {
         headers: cgHeaders(),
         signal: AbortSignal.timeout(5000),
       }),
@@ -55,11 +56,16 @@ export async function getMarketTicker(): Promise<{ updatedAt: string; items: Tic
     const inrData = (await inrRes.json()) as {
       id: string;
       current_price?: number;
-      price_change_percentage_24h?: number;
+      price_change_percentage_1h_in_currency?: number | null;
+      price_change_percentage_24h?: number | null;
       image?: string;
     }[];
     const usdData = usdRes.ok
-      ? ((await usdRes.json()) as { id: string; current_price?: number }[])
+      ? ((await usdRes.json()) as {
+          id: string;
+          current_price?: number;
+          price_change_percentage_1h_in_currency?: number | null;
+        }[])
       : [];
 
     const byInr = new Map(inrData.map((r) => [r.id, r]));
@@ -70,12 +76,15 @@ export async function getMarketTicker(): Promise<{ updatedAt: string; items: Tic
       const rInr = byInr.get(id);
       const rUsd = byUsd.get(id);
       const fb = FALLBACK_TICKER.find((f) => f.asset === a)!;
+      const raw1h = rInr?.price_change_percentage_1h_in_currency ?? rUsd?.price_change_percentage_1h_in_currency ?? fb.change1h;
+      const raw24h = rInr?.price_change_percentage_24h ?? fb.change24h;
       return {
         asset: a,
         name: ASSET_META[a].name,
         inr: rInr?.current_price ?? fb.inr,
         usd: rUsd?.current_price ?? fb.usd,
-        change24h: Math.round(((rInr?.price_change_percentage_24h ?? fb.change24h) + Number.EPSILON) * 100) / 100,
+        change1h: Math.round((raw1h + Number.EPSILON) * 100) / 100,
+        change24h: Math.round((raw24h + Number.EPSILON) * 100) / 100,
         logo: rInr?.image || FALLBACK_LOGOS[a],
       };
     });

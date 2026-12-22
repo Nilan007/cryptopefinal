@@ -204,6 +204,23 @@ export default function Contacts() {
       <SafeAreaView edges={['top']} style={{ backgroundColor: C.navy }}>
         <View style={s.header}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 10 }}>
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+              hitSlop={10}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: 'rgba(255,255,255,0.08)',
+                borderWidth: 1,
+                borderColor: 'rgba(167,139,250,0.28)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Ionicons name="arrow-back" size={19} color="#FFFFFF" />
+            </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.title} numberOfLines={1}>Send Money</Text>
               <Text style={{ fontSize: 12, color: C.muted }} numberOfLines={2}>
