@@ -35,6 +35,7 @@ import { countryFlag, getCountry } from '../lib/countries';
 import { txTitle } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
+import { useTheme } from '../lib/theme';
 import { getActiveSession, WALLET_APPS } from '../lib/walletConnect';
 
 const CARD_HORIZONTAL_PAD = 16;
@@ -113,84 +114,41 @@ function WalletBalanceCard({
   onPayFromWallet: () => void;
   width: number;
 }) {
-  const palette = WALLET_THEME_GRADIENTS[card.theme];
+  const { colors, isLight } = useTheme();
   const providerApp = WALLET_APPS.find((w) => w.id === card.provider);
   const whole = Math.floor(card.totalLocal).toLocaleString('en-IN');
-  const frac = (card.totalLocal % 1).toFixed(2).slice(1); // ".23"
+  const frac = (card.totalLocal % 1).toFixed(2).slice(1);
 
   return (
-    <View
-      style={[
-        s.walletCard,
-        {
-          width,
-          borderColor: palette.border,
-          borderRadius: 26,
-          padding: 18,
-          shadowColor: palette.glow,
-          shadowOpacity: 0.22,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 8,
-        },
-      ]}
-    >
-      {/* Modern Metallic Glass Mesh + Radial Aura + Brushed Diagonal Sheen */}
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 360 210">
-          <Defs>
-            <LinearGradient id={`wGrad-${card.slot}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <Stop offset="0%" stopColor={palette.c1} />
-              <Stop offset="52%" stopColor={palette.c2} />
-              <Stop offset="100%" stopColor={palette.c3} />
-            </LinearGradient>
-            <RadialGradient id={`wOrb-${card.slot}`} cx="85%" cy="14%" r="58%">
-              <Stop offset="0%" stopColor={palette.glow} stopOpacity="0.38" />
-              <Stop offset="55%" stopColor={palette.glow} stopOpacity="0.1" />
-              <Stop offset="100%" stopColor={palette.glow} stopOpacity="0" />
-            </RadialGradient>
-            <LinearGradient id={`wSheen-${card.slot}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
-              <Stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.02" />
-              <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="360" height="210" fill={`url(#wGrad-${card.slot})`} />
-          <Rect x="0" y="0" width="360" height="210" fill={`url(#wOrb-${card.slot})`} />
-          {/* Diagonal luxury glass reflection */}
-          <Path d="M 0 0 L 210 0 L 115 210 L 0 210 Z" fill={`url(#wSheen-${card.slot})`} />
-          {/* Fine geometric orbital arcs */}
-          <Circle cx="315" cy="30" r="88" stroke="rgba(255,255,255,0.08)" strokeWidth="1" fill="none" />
-          <Circle cx="315" cy="30" r="122" stroke="rgba(255,255,255,0.045)" strokeWidth="1" fill="none" />
-        </Svg>
-      </View>
-
-      {/* Top Header: Official Wallet Logo + Title + Compact Sync Pill */}
-      <View style={s.walletCardTop}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+    <View style={{ width, paddingHorizontal: 6, paddingTop: 4, paddingBottom: 8 }}>
+      {/* Floating Header Strip (No heavy box!) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 12,
-              backgroundColor: 'rgba(255,255,255,0.94)',
+              width: 30,
+              height: 30,
+              borderRadius: 10,
+              backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.94)',
+              borderWidth: isLight ? 1 : 0,
+              borderColor: '#E2E8F0',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: 4,
+              padding: 3,
             }}
           >
             {providerApp?.logo ? (
-              <Image source={providerApp.logo} style={{ width: 26, height: 26, borderRadius: 6 }} resizeMode="contain" />
+              <Image source={providerApp.logo} style={{ width: 22, height: 22, borderRadius: 5 }} resizeMode="contain" />
             ) : (
-              <Ionicons name="wallet" size={18} color="#0F172A" />
+              <Ionicons name="wallet" size={16} color="#0F1E3D" />
             )}
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>
-              {card.name.toUpperCase()} · {countryFlagStr} {currencyCode}
-            </Text>
-            <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', marginTop: 1 }}>
+          <View>
+            <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '900' }}>
               {providerApp?.name ?? card.label}
+            </Text>
+            <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>
+              {card.name} · {shortAddr(card.primaryAddress)}
             </Text>
           </View>
         </View>
@@ -201,116 +159,125 @@ function WalletBalanceCard({
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 5,
-            backgroundColor: 'rgba(255,255,255,0.1)',
+            gap: 4,
+            backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.08)',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.18)',
-            paddingHorizontal: 11,
+            borderColor: colors.border,
+            paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 999,
           }}
         >
           {checking ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
-            <Ionicons name="sync" size={13} color={palette.accent} />
+            <Ionicons name="sync" size={13} color={colors.primary} />
           )}
-          <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Sync</Text>
+          <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>Refresh</Text>
         </Pressable>
       </View>
 
-      {/* Hero Balance + Live USDT Pill */}
-      <View style={{ marginTop: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.2}
-            style={{ color: '#FFFFFF', fontSize: 36, fontWeight: '900', letterSpacing: -1, flexShrink: 1 }}
-          >
-            {sym}
-            {whole}
-          </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 20, fontWeight: '700' }}>{frac}</Text>
-        </View>
+      {/* Floating Segmented Semi-Circle Arc Gauge (Screenshot 2 Style — Zero Box!) */}
+      <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 10, height: 158 }}>
+        <Svg width={254} height={144} viewBox="0 0 260 148">
+          {/* Segment 1: Vibrant Orange (left-to-top arc) */}
+          <Path
+            d="M 28 134 A 102 102 0 0 1 142 29"
+            stroke={colors.gauge1}
+            strokeWidth={22}
+            strokeLinecap="round"
+            fill="none"
+          />
+          {/* Segment 2: Deep Navy / Electric Violet (top-right arc) */}
+          <Path
+            d="M 164 34 A 102 102 0 0 1 215 74"
+            stroke={colors.gauge2}
+            strokeWidth={22}
+            strokeLinecap="round"
+            fill="none"
+          />
+          {/* Segment 3: Cool Slate / Cyan (right arc) */}
+          <Path
+            d="M 225 95 A 102 102 0 0 1 232 134"
+            stroke={colors.gauge3}
+            strokeWidth={22}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </Svg>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: 'rgba(0,0,0,0.28)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.12)',
-              paddingHorizontal: 9,
-              paddingVertical: 4,
-              borderRadius: 999,
-            }}
-          >
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#4ADE80' }} />
-            <Text style={{ color: '#F8FAFC', fontSize: 11.5, fontWeight: '800' }}>
-              {card.usdtEquivalent.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT
+        {/* Centered Hero Balance inside the floating arc */}
+        <View style={{ position: 'absolute', bottom: 14, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.2}
+              style={{ color: colors.text, fontSize: 34, fontWeight: '900', letterSpacing: -0.8 }}
+            >
+              {sym}
+              {whole}
             </Text>
+            <Text style={{ color: colors.muted, fontSize: 18, fontWeight: '800' }}>{frac}</Text>
           </View>
-          <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, fontWeight: '600' }}>Self-Custody Live</Text>
+          <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>
+            Total Balance · {countryFlagStr} {currencyCode}
+          </Text>
         </View>
       </View>
 
-      {/* Frosted Bottom Glass Dock: Address + Network + High-Contrast Pay CTA */}
+      {/* Floating 3-Column Metrics Strip (Screenshot 2 Style) */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginTop: 18,
-          backgroundColor: 'rgba(255,255,255,0.08)',
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.14)',
-          borderRadius: 16,
-          paddingHorizontal: 12,
-          paddingVertical: 9,
+          marginTop: 6,
+          paddingTop: 12,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
         }}
       >
-        <View style={{ flex: 1, marginRight: 8 }}>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.3 }}>
-            {shortAddr(card.primaryAddress)}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>Crypto</Text>
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 2 }}>
+            {card.usdtEquivalent.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT
           </Text>
-          <View style={{ flexDirection: 'row', gap: 5, marginTop: 4 }}>
-            {card.chains.map((ch) => (
-              <View
-                key={ch}
-                style={{
-                  backgroundColor: 'rgba(0,0,0,0.32)',
-                  paddingHorizontal: 7,
-                  paddingVertical: 2,
-                  borderRadius: 6,
-                }}
-              >
-                <Text style={{ color: palette.accent, fontSize: 9.5, fontWeight: '900' }}>{ch}</Text>
-              </View>
-            ))}
-          </View>
+          <View style={{ width: 22, height: 3, borderRadius: 99, backgroundColor: colors.gauge1, marginTop: 5 }} />
         </View>
 
-        <Pressable
-          onPress={onPayFromWallet}
-          style={({ pressed }) => [
-            {
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 5,
-              backgroundColor: '#FFFFFF',
-              paddingHorizontal: 15,
-              paddingVertical: 9,
-              borderRadius: 12,
-            },
-            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
-          ]}
-        >
-          <Ionicons name="paper-plane" size={13} color="#090D1F" />
-          <Text style={{ color: '#090D1F', fontSize: 12, fontWeight: '900' }}>Pay</Text>
-        </Pressable>
+        <View style={{ width: 1, height: 32, backgroundColor: colors.border }} />
+
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>Network</Text>
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 2 }}>
+            {card.chains.join(' · ')}
+          </Text>
+          <View style={{ width: 22, height: 3, borderRadius: 99, backgroundColor: colors.gauge2, marginTop: 5 }} />
+        </View>
+
+        <View style={{ width: 1, height: 32, backgroundColor: colors.border }} />
+
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Pressable
+            onPress={onPayFromWallet}
+            style={({ pressed }) => [
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: colors.primary,
+                paddingHorizontal: 16,
+                paddingVertical: 9,
+                borderRadius: 999,
+              },
+              pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
+            ]}
+          >
+            <Ionicons name="paper-plane" size={12} color="#FFFFFF" />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>Pay</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -322,6 +289,7 @@ export default function Home() {
   const CARD_WIDTH = Math.max(280, effectiveW - CARD_HORIZONTAL_PAD * 2);
   const { profile, reloadProfile } = useAuth();
   const { t, setLang } = useT();
+  const { colors, isLight, toggleMode } = useTheme();
   const [bal, setBal] = useState<Balances | null>(null);
   const [ticker, setTicker] = useState<TickerItem[]>([]);
   const [aiPulse, setAiPulse] = useState<string | null>(null);
@@ -432,15 +400,15 @@ export default function Home() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <WaveBackground />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {!isLight ? <WaveBackground /> : null}
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 26 }}
           refreshControl={
             <RefreshControl
-              tintColor="#A78BFA"
+              tintColor={colors.primary}
               refreshing={refreshing}
               onRefresh={async () => {
                 setRefreshing(true);
@@ -450,30 +418,48 @@ export default function Home() {
             />
           }
         >
-          {/* Exact Screenshot 4 Top Bar: Avatar + Pill Search + Circular Icon Buttons */}
+          {/* Top Bar: Avatar + Pill Search + Theme Toggle (Dark / White-Orange-Navy) + Icons */}
           <View style={s.topBar}>
             <Pressable onPress={() => router.push('/settings')} hitSlop={8}>
               <ProfileAvatar avatarUrl={profile?.avatarUrl} gender={profile?.gender} name={profile?.name} size={38} />
             </Pressable>
 
-            <Pressable onPress={() => router.push('/contacts')} style={s.searchPill}>
-              <Ionicons name="search" size={15} color="#A69EC2" />
-              <Text numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.1} style={s.searchPlaceholder}>
+            <Pressable
+              onPress={() => router.push('/contacts')}
+              style={[s.searchPill, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}
+            >
+              <Ionicons name="search" size={15} color={colors.muted} />
+              <Text numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.1} style={[s.searchPlaceholder, { color: colors.muted }]}>
                 Search Pay ID...
               </Text>
             </Pressable>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={toggleMode}
+                style={[
+                  s.circleIcon,
+                  isLight && { backgroundColor: '#FFFFFF', borderColor: '#F97316' },
+                ]}
+                hitSlop={6}
+              >
+                <Ionicons name={isLight ? 'moon' : 'sunny'} size={17} color={isLight ? '#F97316' : '#FDE047'} />
+              </Pressable>
               {profile?.isAdmin ? (
-                <Pressable onPress={() => router.push('/admin')} style={[s.circleIcon, { borderColor: C.success }]} hitSlop={6}>
-                  <Ionicons name="shield-checkmark" size={18} color={C.success} />
+                <Pressable
+                  onPress={() => router.push('/admin')}
+                  style={[s.circleIcon, { borderColor: colors.success }, isLight && { backgroundColor: '#FFFFFF' }]}
+                  hitSlop={6}
+                >
+                  <Ionicons name="shield-checkmark" size={17} color={colors.success} />
                 </Pressable>
               ) : null}
-              <Pressable onPress={() => router.push('/news')} style={s.circleIcon} hitSlop={6}>
-                <Ionicons name="notifications-outline" size={18} color="#E9D5FF" />
-              </Pressable>
-              <Pressable onPress={() => router.push('/wallets')} style={s.circleIcon} hitSlop={6}>
-                <Ionicons name="wallet-outline" size={18} color="#E9D5FF" />
+              <Pressable
+                onPress={() => router.push('/news')}
+                style={[s.circleIcon, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}
+                hitSlop={6}
+              >
+                <Ionicons name="notifications-outline" size={17} color={isLight ? '#0F1E3D' : '#E9D5FF'} />
               </Pressable>
             </View>
           </View>
@@ -569,43 +555,56 @@ export default function Home() {
             )}
           </View>
 
-          {/* Rich 2D Medallion Action Hub (Fits cleanly on all screen widths) */}
-          <View style={s.actionHub}>
+          {/* Rich 2D Medallion Action Hub (Adapts to Dark & White-Orange-Navy Light theme) */}
+          <View
+            style={[
+              s.actionHub,
+              isLight && {
+                backgroundColor: '#FFFFFF',
+                borderColor: '#E2E8F0',
+                shadowColor: '#0F1E3D',
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 2,
+              },
+            ]}
+          >
             <View style={s.subActionRow}>
-              <Pressable onPress={() => router.push('/contacts')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/contacts')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="send" size={40} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{t('pay')}</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{t('pay')}</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/swap')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/swap')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="exchange" size={40} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Exchange</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Exchange</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="gold" size={40} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="invest" size={40} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Yield</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Yield</Text>
               </Pressable>
             </View>
 
             <View style={s.subActionRow}>
-              <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="bank" size={38} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="qr" size={38} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="ai" size={38} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.subTile, pressed && { opacity: 0.85 }]}>
+              <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
                 <Icon2D name="wallets" size={38} />
-                <Text style={s.subTileText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
+                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
           </View>
@@ -620,15 +619,15 @@ export default function Home() {
           <View style={{ paddingHorizontal: CARD_HORIZONTAL_PAD, marginTop: 18 }}>
             {error ? <Text style={{ color: '#F87171', marginBottom: 10 }}>{error}</Text> : null}
 
-            {/* Exact Screenshot 4 "Last transactions" Dark Glass Card */}
+            {/* Last Transactions */}
             <View style={s.sectionHead}>
-              <Text style={s.sectionTitle}>Last transactions</Text>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>Last transactions</Text>
               <Pressable onPress={() => router.push('/history')}>
-                <Text style={s.sectionLink}>See all ›</Text>
+                <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>See all ›</Text>
               </Pressable>
             </View>
 
-            <View style={s.glassCard}>
+            <View style={[s.glassCard, isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}>
               {recent.length === 0 ? (
                 <Text style={{ color: C.muted, paddingVertical: 8, textAlign: 'center', fontSize: 13 }}>
                   No transactions yet — tap Send to pay any CryptoPe user
@@ -672,9 +671,9 @@ export default function Home() {
 
             {/* Pro-Grade "My investments" Portfolio Allocation Bar + Sparkline & Bar-Chart Cards */}
             <View style={[s.sectionHead, { marginTop: 18 }]}>
-              <Text style={s.sectionTitle}>My investments</Text>
+              <Text style={[s.sectionTitle, { color: colors.text }]}>My investments</Text>
               <Pressable onPress={() => router.push('/wallets')}>
-                <Text style={s.sectionLink}>Portfolio ›</Text>
+                <Text style={[s.sectionLink, { color: isLight ? colors.primary : '#9B95B5' }]}>Portfolio ›</Text>
               </Pressable>
             </View>
 
@@ -767,28 +766,38 @@ export default function Home() {
                 const areaD = `${lineD} L ${wSvg} ${hSvg} L 0 ${hSvg} Z`;
 
                 return (
-                  <Pressable key={a.asset} onPress={() => router.push('/wallets')} style={[s.investCard, { padding: 12 }]}>
-                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 175">
-                        <Defs>
-                          <LinearGradient id={`inv-${a.asset}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                            <Stop offset="0%" stopColor="#261A52" stopOpacity="0.9" />
-                            <Stop offset="100%" stopColor="#0E0A1D" stopOpacity="0.98" />
-                          </LinearGradient>
-                        </Defs>
-                        <Rect x="0" y="0" width="180" height="175" fill={`url(#inv-${a.asset})`} />
-                      </Svg>
-                    </View>
+                  <Pressable
+                    key={a.asset}
+                    onPress={() => router.push('/wallets')}
+                    style={[
+                      s.investCard,
+                      { padding: 12 },
+                      isLight && { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' },
+                    ]}
+                  >
+                    {!isLight ? (
+                      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 175">
+                          <Defs>
+                            <LinearGradient id={`inv-${a.asset}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                              <Stop offset="0%" stopColor="#261A52" stopOpacity="0.9" />
+                              <Stop offset="100%" stopColor="#0E0A1D" stopOpacity="0.98" />
+                            </LinearGradient>
+                          </Defs>
+                          <Rect x="0" y="0" width="180" height="175" fill={`url(#inv-${a.asset})`} />
+                        </Svg>
+                      </View>
+                    ) : null}
 
                     {/* Top Row: Logo + Name + 24h Badge */}
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
                         <AssetIcon asset={a.asset} size={24} logo={logoByAsset[a.asset]} />
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
+                          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
                             {a.asset}
                           </Text>
-                          <Text style={{ color: '#9B95B5', fontSize: 9.5, fontWeight: '600' }} numberOfLines={1}>
+                          <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '600' }} numberOfLines={1}>
                             {a.name}
                           </Text>
                         </View>
@@ -809,12 +818,12 @@ export default function Home() {
 
                     {/* Holdings Value + Clean Quantity */}
                     <View style={{ marginTop: 10 }}>
-                      <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '900' }} numberOfLines={1}>
+                      <Text style={{ color: colors.text, fontSize: 17, fontWeight: '900' }} numberOfLines={1}>
                         {a.linked && qtyNum > 0
                           ? fmtLocal(valLocal, sym)
                           : `${sym}${price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}`}
                       </Text>
-                      <Text style={{ color: '#B4AECB', fontSize: 10.5, fontWeight: '700', marginTop: 1 }} numberOfLines={1}>
+                      <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginTop: 1 }} numberOfLines={1}>
                         {a.linked && qtyNum > 0
                           ? `${qtyFmt} ${a.asset}`
                           : `1 ${a.asset} · Market`}

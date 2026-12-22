@@ -22,6 +22,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useT } from '../lib/i18n';
 import { resolveAvatarUrl } from '../lib/api';
+import { useTheme } from '../lib/theme';
 
 export const CP_LOGO = require('../../assets/cp-logo.jpg');
 
@@ -152,6 +153,7 @@ export function Screen({
   scroll?: boolean;
   style?: ViewStyle;
 }) {
+  const { colors, isLight } = useTheme();
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[s.screen, style]}
@@ -164,8 +166,8 @@ export function Screen({
     <View style={[s.screen, { flex: 1 }, style]}>{children}</View>
   );
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['bottom', 'left', 'right']}>
-      <WaveBackground />
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['bottom', 'left', 'right']}>
+      {!isLight ? <WaveBackground /> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {body}
       </KeyboardAvoidingView>
@@ -173,9 +175,10 @@ export function Screen({
   );
 }
 
-/** Sleek Dark Floating Bottom Dock (matched to Screenshot 4 with luminous violet active glow) */
+/** Sleek Floating Bottom Dock (adapts cleanly to Dark Obsidian & White-Orange-Navy Light theme) */
 export function BottomNav({ active }: { active: 'home' | 'contacts' | 'swap' | 'history' | 'wallets' }) {
   const { t } = useT();
+  const { colors } = useTheme();
   const go = (path: '/home' | '/wallets' | '/scan' | '/swap' | '/history') => {
     Haptics.selectionAsync().catch(() => undefined);
     if (path === '/scan') router.push('/scan');
@@ -183,7 +186,7 @@ export function BottomNav({ active }: { active: 'home' | 'contacts' | 'swap' | '
   };
 
   return (
-    <SafeAreaView edges={['bottom']} style={s.navWrap}>
+    <SafeAreaView edges={['bottom']} style={[s.navWrap, { backgroundColor: colors.navBg, borderTopColor: colors.border }]}>
       <View style={s.nav}>
         <NavItem icon={active === 'home' ? 'home' : 'home-outline'} label={t('home')} active={active === 'home'} onPress={() => go('/home')} />
         <NavItem icon={active === 'wallets' ? 'wallet' : 'wallet-outline'} label="Wallets" active={active === 'wallets'} onPress={() => go('/wallets')} />
@@ -208,11 +211,12 @@ function NavItem({
   highlight?: boolean;
   onPress: () => void;
 }) {
+  const { colors, isLight } = useTheme();
+  const activeColor = isLight ? colors.primary : '#FFFFFF';
+  const inactiveColor = isLight ? '#64748B' : '#7E7899';
   return (
     <Pressable onPress={onPress} style={s.navItem}>
-      {active ? (
-        <View style={s.navActiveGlow} />
-      ) : null}
+      {active ? <View style={[s.navActiveGlow, { backgroundColor: colors.navActiveBg }]} /> : null}
       <View
         style={
           highlight
@@ -220,22 +224,26 @@ function NavItem({
                 width: 40,
                 height: 34,
                 borderRadius: 12,
-                backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                backgroundColor: isLight ? colors.primary : 'rgba(139, 92, 246, 0.22)',
                 borderWidth: 1,
-                borderColor: 'rgba(167, 139, 250, 0.45)',
+                borderColor: isLight ? colors.primary : 'rgba(167, 139, 250, 0.45)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }
             : undefined
         }
       >
-        <Ionicons name={icon} size={highlight ? 20 : 22} color={active || highlight ? '#FFFFFF' : '#7E7899'} />
+        <Ionicons name={icon} size={highlight ? 20 : 22} color={highlight ? '#FFFFFF' : active ? activeColor : inactiveColor} />
       </View>
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
         maxFontSizeMultiplier={1.15}
-        style={[s.navLabel, (active || highlight) && { color: '#FFFFFF', fontWeight: '700' }]}
+        style={[
+          s.navLabel,
+          { color: inactiveColor },
+          (active || highlight) && { color: isLight ? (highlight ? colors.navy : colors.primary) : '#FFFFFF', fontWeight: '700' },
+        ]}
       >
         {label}
       </Text>
@@ -505,6 +513,7 @@ export function RunningTicker({
   items: { asset: string; inr: number; localPrice?: number; currencySymbol?: string; change24h: number; logo?: string }[];
   onPressItem?: () => void;
 }) {
+  const { colors, isLight } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const [contentWidth, setContentWidth] = useState(0);
 
@@ -541,22 +550,22 @@ export function RunningTicker({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: 'rgba(22, 18, 40, 0.92)',
+              backgroundColor: isLight ? '#FFFFFF' : 'rgba(22, 18, 40, 0.92)',
               paddingHorizontal: 12,
               paddingVertical: 8,
               borderRadius: 999,
               borderWidth: 1,
-              borderColor: 'rgba(139, 92, 246, 0.25)',
+              borderColor: isLight ? '#E2E8F0' : 'rgba(139, 92, 246, 0.25)',
               marginRight: 10,
             }}
           >
             <AssetIcon asset={item.asset} size={22} logo={item.logo} />
-            <Text style={{ fontWeight: '800', fontSize: 12, color: '#FFFFFF', marginLeft: 7 }}>{item.asset}</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#C4B5FD', marginLeft: 6 }}>
+            <Text style={{ fontWeight: '800', fontSize: 12, color: colors.text, marginLeft: 7 }}>{item.asset}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: isLight ? colors.navy : '#C4B5FD', marginLeft: 6 }}>
               {sym}
               {price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}
             </Text>
-            <Text style={{ fontSize: 11, fontWeight: '800', color: up ? C.success : C.danger, marginLeft: 6 }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: up ? colors.success : colors.danger, marginLeft: 6 }}>
               {up ? '▲' : '▼'} {Math.abs(item.change24h).toFixed(2)}%
             </Text>
           </Pressable>

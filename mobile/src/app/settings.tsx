@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, ProfileAvatar, Screen } from '../components/ui';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { triggerInAppUpdateCheck } from '../components/UpdateModal';
+import { useTheme } from '../lib/theme';
 import { api, API_URL } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { COUNTRIES, getCountry } from '../lib/countries';
@@ -18,6 +19,7 @@ import { disableBiometricPin, enableBiometricPin, isBiometricEnabled } from '../
 export default function Settings() {
   const { profile, reloadProfile, logout } = useAuth();
   const { lang, setLang, t } = useT();
+  const { mode, setMode } = useTheme();
 
   const [countryCode, setCountryCode] = useState(profile?.countryCode ?? 'IN');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(profile?.gender ?? 'male');
@@ -377,6 +379,55 @@ export default function Settings() {
           English, தமிழ், हिन्दी, తెలుగు, മലയാളം, ಕನ್ನಡ, العربية (RTL), Español, Français & more.
         </Text>
         <LanguagePicker value={lang} onSelect={changeLanguage} />
+      </Card>
+
+      {/* App Theme Switcher: Dark Obsidian vs White · Orange · Navy */}
+      <Card>
+        <Text style={{ fontWeight: '900', color: C.text, fontSize: 15, marginBottom: 4 }}>App Theme</Text>
+        <Text style={{ color: C.muted, fontSize: 12, marginBottom: 12 }}>
+          Switch instantly between Dark Obsidian-Violet and Crisp White · Orange · Navy.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable
+            onPress={() => setMode('dark')}
+            style={{
+              flex: 1,
+              padding: 12,
+              borderRadius: 14,
+              backgroundColor: '#0B081A',
+              borderWidth: 2,
+              borderColor: mode === 'dark' ? '#8B5CF6' : 'rgba(139,92,246,0.25)',
+              alignItems: 'center',
+            }}
+          >
+            <View style={{ flexDirection: 'row', gap: 4, marginBottom: 6 }}>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#070510', borderWidth: 1, borderColor: '#fff' }} />
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#8B5CF6' }} />
+            </View>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>Dark Obsidian</Text>
+            {mode === 'dark' ? <Text style={{ color: '#A78BFA', fontSize: 10, fontWeight: '800', marginTop: 2 }}>Active ✓</Text> : null}
+          </Pressable>
+
+          <Pressable
+            onPress={() => setMode('light')}
+            style={{
+              flex: 1,
+              padding: 12,
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 2,
+              borderColor: mode === 'light' ? '#F97316' : '#CBD5E1',
+              alignItems: 'center',
+            }}
+          >
+            <View style={{ flexDirection: 'row', gap: 4, marginBottom: 6 }}>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#F97316' }} />
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#0F1E3D' }} />
+            </View>
+            <Text style={{ color: '#0F1E3D', fontWeight: '800', fontSize: 12 }}>White · Orange · Navy</Text>
+            {mode === 'light' ? <Text style={{ color: '#F97316', fontSize: 10, fontWeight: '800', marginTop: 2 }}>Active ✓</Text> : null}
+          </Pressable>
+        </View>
       </Card>
 
       {/* Photo Preview & Confirm Modal */}
