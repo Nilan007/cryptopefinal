@@ -714,56 +714,43 @@ export default function Home() {
             )}
           </View>
 
-          {/* Rich 2D Medallion Action Hub (Adapts to Dark & White-Orange-Navy Light theme) */}
-          <View
-            style={[
-              s.actionHub,
-              isLight && {
-                backgroundColor: '#FFFFFF',
-                borderColor: '#E2E8F0',
-                shadowColor: '#0F1E3D',
-                shadowOpacity: 0.06,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: 4 },
-                elevation: 2,
-              },
-            ]}
-          >
-            <View style={s.subActionRow}>
-              <Pressable onPress={() => router.push('/contacts')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="send" size={40} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{t('pay')}</Text>
+          {/* Floating 3D Icon Grid (No heavy card boxes — crisp 3D squircles directly on canvas) */}
+          <View style={{ marginHorizontal: CARD_HORIZONTAL_PAD, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Pressable onPress={() => router.push('/contacts')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="send" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{t('pay')}</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/swap')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="exchange" size={40} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Exchange</Text>
+              <Pressable onPress={() => router.push('/swap')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="exchange" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Exchange</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="gold" size={40} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
+              <Pressable onPress={() => router.push('/gold')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="gold" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>24K Gold</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="invest" size={40} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Yield</Text>
+              <Pressable onPress={() => router.push('/earn')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="invest" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Yield</Text>
               </Pressable>
             </View>
 
-            <View style={s.subActionRow}>
-              <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="bank" size={38} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
+              <Pressable onPress={() => router.push('/bank-accounts')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="bank" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>Bank/UPI</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="qr" size={38} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
+              <Pressable onPress={() => router.push('/receive')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="qr" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>My QR</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="ai" size={38} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
+              <Pressable onPress={() => router.push('/news')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="ai" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>AI Pulse</Text>
               </Pressable>
-              <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.subTile, isLight && { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }, pressed && { opacity: 0.85 }]}>
-                <Icon2D name="wallets" size={38} />
-                <Text style={[s.subTileText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
+              <Pressable onPress={() => router.push('/wallets')} style={({ pressed }) => [s.floatIconItem, pressed && { transform: [{ scale: 0.92 }], opacity: 0.85 }]}>
+                <Icon2D name="wallets" size={56} />
+                <Text style={[s.floatIconLabel, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{walletCards.length}/3 Wallets</Text>
               </Pressable>
             </View>
           </View>
@@ -1260,6 +1247,15 @@ const s = StyleSheet.create({
     gap: 6,
   },
   subTileText: { color: '#F3EEFF', fontSize: 10.5, fontWeight: '800', textAlign: 'center' },
+  floatIconItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+    gap: 4,
+  },
+  floatIconLabel: { fontSize: 11, fontWeight: '800', textAlign: 'center', letterSpacing: 0.1 },
   goldHomeCard: {
     borderRadius: 18,
     padding: 14,
