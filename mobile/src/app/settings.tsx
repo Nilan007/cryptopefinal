@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, C, Card, Chip, ErrorText, Field, ProfileAvatar, Screen } from '../components/ui';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { triggerInAppUpdateCheck } from '../components/UpdateModal';
+import { getSoundEffectsEnabled, setSoundEffectsEnabled } from '../lib/sound';
 import { useTheme } from '../lib/theme';
 import { api, API_URL } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -32,10 +33,12 @@ export default function Settings() {
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [soundEffects, setSoundEffects] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       reloadProfile().catch(() => undefined);
+      getSoundEffectsEnabled().then(setSoundEffects);
     }, [reloadProfile]),
   );
 
@@ -466,8 +469,26 @@ export default function Settings() {
       ) : null}
 
       <Card>
-        <Text style={{ fontWeight: '800', color: C.text, fontSize: 15 }}>Bank Accounts & UPI</Text>
-        <Text style={{ color: C.muted, fontSize: 12, marginTop: 4, marginBottom: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, marginRight: 12 }}>
+            <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }}>Sound effects</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+              Play CryptoPe signature sound on launch (respects silent mode)
+            </Text>
+          </View>
+          <Switch
+            value={soundEffects}
+            onValueChange={async (v) => {
+              setSoundEffects(v);
+              await setSoundEffectsEnabled(v);
+            }}
+          />
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }}>Bank Accounts & UPI</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 12 }}>
           Add country-specific bank details, IBAN, UPI ID, or UPI QR for receiving swap payouts.
         </Text>
         <Button title="Manage Bank & UPI Accounts" variant="secondary" onPress={() => router.push('/bank-accounts')} />

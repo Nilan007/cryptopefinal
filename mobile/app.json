@@ -2,7 +2,7 @@
   "expo": {
     "name": "CryptoPe",
     "slug": "cryptope",
-    "version": "1.0.24",
+    "version": "1.0.25",
     "scheme": "cpay",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,13 +23,19 @@
     },
     "android": {
       "package": "com.cryptope.app",
-      "versionCode": 25,
+      "versionCode": 26,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#071033"
       },
-      "permissions": ["android.permission.CAMERA", "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
       "allowBackup": false
     },
     "plugins": [
@@ -60,7 +66,8 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": false

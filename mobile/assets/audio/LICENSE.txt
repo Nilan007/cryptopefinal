@@ -1,0 +1,6 @@
+CryptoPe Audio Asset License
+============================
+Asset: splash_signature.m4a
+Format: 48 kHz Stereo AAC-LC (M4A), -18 LUFS integrated, < -1.5 dBTP true peak, 35 Hz high-pass.
+Author: Original bespoke DSP synthesis created exclusively for CryptoPe.
+License: Perpetual, royalty-free, commercial & distribution rights owned exclusively by CryptoPe.
