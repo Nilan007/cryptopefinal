@@ -670,49 +670,196 @@ export default function Home() {
               )}
             </View>
 
-            {/* Exact Screenshot 4 "My investments" 2-Column Purple-Tinted Glass Cards */}
+            {/* Pro-Grade "My investments" Portfolio Allocation Bar + Sparkline & Bar-Chart Cards */}
             <View style={[s.sectionHead, { marginTop: 18 }]}>
               <Text style={s.sectionTitle}>My investments</Text>
               <Pressable onPress={() => router.push('/wallets')}>
-                <Text style={s.sectionLink}>See all wallets ›</Text>
+                <Text style={s.sectionLink}>Portfolio ›</Text>
               </Pressable>
             </View>
+
+            {/* Segmented Portfolio Allocation Bar */}
+            {(() => {
+              const ASSET_COLORS: Record<string, string> = {
+                BTC: '#F59E0B',
+                BNB: '#EAB308',
+                SOL: '#A855F7',
+                USDT: '#10B981',
+              };
+              const list = bal?.assets ?? [];
+              const totalVal = list.reduce((sum, item) => sum + (item.localValue ?? item.inrValue ?? 0), 0);
+              if (totalVal <= 0) return null;
+              return (
+                <View style={[s.glassCard, { marginBottom: 12, paddingVertical: 12 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <Text style={{ color: '#C4B5FD', fontSize: 11, fontWeight: '800', letterSpacing: 0.6 }}>
+                      PORTFOLIO ALLOCATION
+                    </Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>{fmtLocal(totalVal, sym)}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)', gap: 2 }}>
+                    {list.map((item) => {
+                      const val = item.localValue ?? item.inrValue ?? 0;
+                      const pct = totalVal > 0 ? (val / totalVal) * 100 : 0;
+                      if (pct < 0.5) return null;
+                      return (
+                        <View
+                          key={item.asset}
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: ASSET_COLORS[item.asset] ?? C.primary,
+                            borderRadius: 999,
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+                    {list.map((item) => {
+                      const val = item.localValue ?? item.inrValue ?? 0;
+                      const pct = totalVal > 0 ? (val / totalVal) * 100 : 0;
+                      if (pct < 0.5) return null;
+                      return (
+                        <View key={item.asset} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: ASSET_COLORS[item.asset] ?? C.primary }} />
+                          <Text style={{ color: '#E2DCF5', fontSize: 10.5, fontWeight: '700' }}>
+                            {item.asset} {pct.toFixed(0)}%
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })()}
 
             <View style={s.investGrid}>
               {(bal?.assets ?? []).map((a) => {
                 const mk = ticker.find((item) => item.asset === a.asset);
                 const chg = mk?.change24h ?? 0;
                 const up = chg >= 0;
+                const lineColor = up ? '#34D399' : '#FB7185';
                 const price = mk?.localPrice ?? a.localPrice ?? a.inrPrice ?? 0;
+                const valLocal = a.localValue ?? a.inrValue ?? 0;
+                const totalPort = (bal?.assets ?? []).reduce((s0, x) => s0 + (x.localValue ?? x.inrValue ?? 0), 0);
+                const sharePct = totalPort > 0 ? Math.round((valLocal / totalPort) * 100) : 0;
+                const qtyNum = Number(a.available ?? 0);
+                const qtyFmt =
+                  qtyNum >= 100
+                    ? qtyNum.toFixed(2)
+                    : qtyNum >= 1
+                      ? qtyNum.toFixed(3)
+                      : qtyNum > 0
+                        ? qtyNum.toFixed(4)
+                        : '0';
+
+                // Deterministic meaningful sparkline + volume bar heights driven by 24h trend
+                const seed = a.asset.charCodeAt(0) % 5;
+                const pts = up
+                  ? [30 - seed, 27, 29, 22 + seed, 24, 16, 18, 10, 12, 6]
+                  : [8 + seed, 12, 10, 17, 15, 22, 19, 26, 24, 30];
+                const barHeights = [8, 13, 10, 16, 12, 18, 14, 20, 15, 19].map((h, idx) => ((h + seed * 2 + idx) % 18) + 5);
+                const wSvg = 150;
+                const hSvg = 38;
+                const lineD = pts
+                  .map((y, i) => `${i === 0 ? 'M' : 'L'} ${((i / (pts.length - 1)) * wSvg).toFixed(1)} ${y.toFixed(1)}`)
+                  .join(' ');
+                const areaD = `${lineD} L ${wSvg} ${hSvg} L 0 ${hSvg} Z`;
+
                 return (
-                  <Pressable key={a.asset} onPress={() => router.push('/wallets')} style={s.investCard}>
+                  <Pressable key={a.asset} onPress={() => router.push('/wallets')} style={[s.investCard, { padding: 12 }]}>
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 130">
+                      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 180 175">
                         <Defs>
                           <LinearGradient id={`inv-${a.asset}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                            <Stop offset="0%" stopColor="#321F6E" stopOpacity="0.82" />
-                            <Stop offset="100%" stopColor="#120D24" stopOpacity="0.95" />
+                            <Stop offset="0%" stopColor="#261A52" stopOpacity="0.9" />
+                            <Stop offset="100%" stopColor="#0E0A1D" stopOpacity="0.98" />
                           </LinearGradient>
                         </Defs>
-                        <Rect x="0" y="0" width="180" height="130" fill={`url(#inv-${a.asset})`} />
+                        <Rect x="0" y="0" width="180" height="175" fill={`url(#inv-${a.asset})`} />
                       </Svg>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <AssetIcon asset={a.asset} size={24} logo={logoByAsset[a.asset]} />
-                      <Text style={{ color: '#E2DCF5', fontSize: 13, fontWeight: '700' }}>{a.name}</Text>
+
+                    {/* Top Row: Logo + Name + 24h Badge */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                        <AssetIcon asset={a.asset} size={24} logo={logoByAsset[a.asset]} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
+                            {a.asset}
+                          </Text>
+                          <Text style={{ color: '#9B95B5', fontSize: 9.5, fontWeight: '600' }} numberOfLines={1}>
+                            {a.name}
+                          </Text>
+                        </View>
+                      </View>
+                      <View
+                        style={{
+                          backgroundColor: up ? 'rgba(52,211,153,0.16)' : 'rgba(251,113,133,0.16)',
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 999,
+                        }}
+                      >
+                        <Text style={{ color: lineColor, fontSize: 9.5, fontWeight: '900' }}>
+                          {up ? '▲' : '▼'} {Math.abs(chg).toFixed(1)}%
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900', marginTop: 12 }} numberOfLines={1}>
-                      {a.linked && Number(a.available) > 0
-                        ? `${a.available} ${a.asset}`
-                        : `${sym}${price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}`}
-                    </Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-                      <Text style={{ color: up ? '#4ADE80' : '#F87171', fontSize: 11, fontWeight: '800' }}>
-                        {up ? '▲' : '▼'} {Math.abs(chg).toFixed(2)}%
+
+                    {/* Holdings Value + Clean Quantity */}
+                    <View style={{ marginTop: 10 }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '900' }} numberOfLines={1}>
+                        {a.linked && qtyNum > 0
+                          ? fmtLocal(valLocal, sym)
+                          : `${sym}${price.toLocaleString('en-IN', { maximumFractionDigits: price < 200 ? 2 : 0 })}`}
                       </Text>
-                      <Text style={{ color: '#9B95B5', fontSize: 10, fontWeight: '700' }}>
-                        {a.linked ? fmtLocal(a.localValue ?? a.inrValue, sym) : 'Link'}
+                      <Text style={{ color: '#B4AECB', fontSize: 10.5, fontWeight: '700', marginTop: 1 }} numberOfLines={1}>
+                        {a.linked && qtyNum > 0
+                          ? `${qtyFmt} ${a.asset}`
+                          : `1 ${a.asset} · Market`}
                       </Text>
+                    </View>
+
+                    {/* Mini Sparkline Area + Volume Bar Chart */}
+                    <View style={{ marginTop: 8 }}>
+                      <Svg width="100%" height={hSvg} viewBox={`0 0 ${wSvg} ${hSvg}`}>
+                        <Defs>
+                          <LinearGradient id={`spark-${a.asset}`} x1="0" y1="0" x2="0" y2="1">
+                            <Stop offset="0%" stopColor={lineColor} stopOpacity="0.32" />
+                            <Stop offset="100%" stopColor={lineColor} stopOpacity="0" />
+                          </LinearGradient>
+                        </Defs>
+                        {barHeights.map((bh, idx) => (
+                          <Rect
+                            key={idx}
+                            x={idx * 15 + 2}
+                            y={hSvg - bh}
+                            width={7}
+                            height={bh}
+                            rx={2}
+                            fill={lineColor}
+                            opacity={0.18}
+                          />
+                        ))}
+                        <Path d={areaD} fill={`url(#spark-${a.asset})`} />
+                        <Path d={lineD} stroke={lineColor} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                      </Svg>
+                    </View>
+
+                    {/* Bottom Portfolio Share / Action Bar */}
+                    <View style={{ marginTop: 6 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ color: '#8E88A8', fontSize: 9.5, fontWeight: '700' }}>
+                          {a.linked && qtyNum > 0 ? `${sharePct}% of wallet` : 'Not linked'}
+                        </Text>
+                        <Text style={{ color: '#C4B5FD', fontSize: 9.5, fontWeight: '800' }}>
+                          {a.linked ? 'Manage ›' : 'Link ›'}
+                        </Text>
+                      </View>
+                      <View style={{ height: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 4, overflow: 'hidden' }}>
+                        <View style={{ width: `${Math.max(sharePct, a.linked ? 6 : 0)}%`, height: '100%', backgroundColor: lineColor, borderRadius: 999 }} />
+                      </View>
                     </View>
                   </Pressable>
                 );
