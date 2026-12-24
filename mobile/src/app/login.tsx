@@ -77,8 +77,14 @@ export default function Login() {
     setError(null);
     setBusy(true);
     try {
-      await verifyOtp(fullPhone, code);
-      router.replace('/');
+      const p = await verifyOtp(fullPhone, code);
+      if (!p?.onboardingCompleted) {
+        router.replace('/onboarding');
+      } else if (!p?.hasPin) {
+        router.replace('/mpin-lock?mode=setup' as any);
+      } else {
+        router.replace('/home');
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {

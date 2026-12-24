@@ -173,7 +173,9 @@ export default function BrandedSplash() {
       ? '/login'
       : !profileRef.current?.onboardingCompleted
         ? '/onboarding'
-        : '/home';
+        : !profileRef.current?.hasPin
+          ? '/mpin-lock?mode=setup'
+          : '/mpin-lock';
 
     // Layer 7: 300ms smooth cross-fade into destination
     Animated.timing(rootOpacity, {

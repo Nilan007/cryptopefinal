@@ -9,7 +9,7 @@ type State = { loading: boolean; loggedIn: boolean; profile: Profile | null };
 
 interface AuthCtx extends State {
   requestOtp(phone: string): Promise<{ devOtp?: string }>;
-  verifyOtp(phone: string, code: string): Promise<void>;
+  verifyOtp(phone: string, code: string): Promise<Profile | null>;
   reloadProfile(): Promise<Profile | null>;
   logout(): Promise<void>;
 }
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deviceName: 'Android',
       });
       await saveTokens(res.accessToken, res.refreshToken);
-      await reloadProfile();
+      return reloadProfile();
     },
     [reloadProfile],
   );

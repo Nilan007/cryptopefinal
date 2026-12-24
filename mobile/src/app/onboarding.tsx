@@ -906,7 +906,7 @@ export default function Onboarding() {
                   </Sub>
                   <Button
                     title="Go to Dashboard"
-                    onPress={() => router.replace('/home')}
+                    onPress={() => router.replace(profile?.hasPin ? '/home' : ('/mpin-lock?mode=setup' as any))}
                     style={{ width: '100%', marginTop: 12 }}
                   />
                 </View>
