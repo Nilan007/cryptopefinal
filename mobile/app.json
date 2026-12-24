@@ -2,7 +2,7 @@
   "expo": {
     "name": "CryptoPe",
     "slug": "cryptope",
-    "version": "1.0.28",
+    "version": "1.0.29",
     "scheme": "cpay",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.cryptope.app",
-      "versionCode": 29,
+      "versionCode": 30,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#071033"
