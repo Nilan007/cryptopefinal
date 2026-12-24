@@ -469,6 +469,35 @@ export default function Settings() {
       ) : null}
 
       <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }}>Login & Payment MPIN</Text>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+              {profile?.hasPin
+                ? '6-digit MPIN is active — used to unlock CryptoPe (no OTP) and approve payments.'
+                : 'Set a 6-digit MPIN so you can unlock CryptoPe quickly without OTP.'}
+            </Text>
+          </View>
+          <View
+            style={{
+              backgroundColor: profile?.hasPin ? 'rgba(22,163,74,0.16)' : 'rgba(245,158,11,0.16)',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 999,
+            }}
+          >
+            <Text style={{ color: profile?.hasPin ? colors.success : colors.warning, fontSize: 10.5, fontWeight: '800' }}>
+              {profile?.hasPin ? '● ACTIVE' : '○ NOT SET'}
+            </Text>
+          </View>
+        </View>
+        <Button
+          title={profile?.hasPin ? 'Change / Reset 6-digit MPIN' : 'Set 6-digit MPIN'}
+          onPress={() => router.push('/mpin-lock?mode=setup&from=settings' as any)}
+        />
+      </Card>
+
+      <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, marginRight: 12 }}>
             <Text style={{ fontWeight: '800', color: colors.text, fontSize: 15 }}>Sound effects</Text>

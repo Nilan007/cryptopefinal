@@ -171,8 +171,8 @@ export async function registerRoutes(app: FastifyInstance) {
     });
 
     r.post('/v1/me/pin', { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } }, async (req) => {
-      const body = z.object({ pin: z.string(), currentPin: z.string().optional() }).parse(req.body);
-      await auth.setPin(uid(req), body.pin, body.currentPin);
+      const body = z.object({ pin: z.string(), currentPin: z.string().optional(), reset: z.boolean().optional() }).parse(req.body);
+      await auth.setPin(uid(req), body.pin, body.currentPin, Boolean(body.reset));
       await audit(uid(req), 'pin.set', req.ip);
       return { ok: true };
     });

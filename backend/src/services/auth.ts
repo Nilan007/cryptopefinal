@@ -173,15 +173,16 @@ export async function sessionIsActive(sessionId: string): Promise<boolean> {
 
 // ---------------- PIN ----------------
 
-export async function setPin(userId: string, pin: string, currentPin?: string) {
+export async function setPin(userId: string, pin: string, currentPin?: string, forceReset = false) {
   if (!/^\d{6}$/.test(pin)) throw badRequest('INVALID_PIN', 'PIN must be 6 digits');
   if (/^(\d)\1{5}$/.test(pin) || pin === '123456' || pin === '654321') throw badRequest('WEAK_PIN', 'PIN is too easy to guess');
   const user = await one('SELECT pin_hash FROM users WHERE id = $1', [userId]);
-  if (user?.pin_hash) {
+  if (user?.pin_hash && !forceReset) {
     if (!currentPin) throw badRequest('PIN_REQUIRED', 'Current PIN required to change PIN');
     await verifyPin(userId, currentPin);
   }
   await q('UPDATE users SET pin_hash = $2 WHERE id = $1', [userId, await argonHash(pin)]);
+  await redis.del(`pin:fail:${userId}`).catch(() => undefined);
 }
 
 /** Verify payment PIN. 5 wrong attempts => locked for 1 hour. */

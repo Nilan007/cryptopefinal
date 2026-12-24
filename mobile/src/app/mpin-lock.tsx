@@ -11,11 +11,12 @@ import { getPinWithBiometric, isBiometricEnabled } from '../lib/storage';
 import { useTheme } from '../lib/theme';
 
 export default function MpinLockScreen() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { mode, from } = useLocalSearchParams<{ mode?: string; from?: string }>();
   const { profile, reloadProfile, logout } = useAuth();
   const { colors, isLight } = useTheme();
 
   const isSetup = mode === 'setup' || !profile?.hasPin;
+  const fromSettings = from === 'settings';
   const [setupStep, setSetupStep] = useState<'enter' | 'confirm'>('enter');
   const [pin, setPin] = useState('');
   const [firstPin, setFirstPin] = useState('');
@@ -87,10 +88,15 @@ export default function MpinLockScreen() {
       setBusy(true);
       setError(null);
       try {
-        await api.post('/v1/me/pin', { pin });
+        await api.post('/v1/me/pin', { pin, reset: true });
         await reloadProfile();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        router.replace('/home');
+        if (fromSettings) {
+          Alert.alert('MPIN Saved ✓', 'Your 6-digit MPIN is updated and will be used to unlock CryptoPe and approve payments.');
+          router.back();
+        } else {
+          router.replace('/home');
+        }
       } catch (e: any) {
         setError(e?.message || 'Could not save MPIN. Try again.');
         setPin('');
@@ -133,6 +139,27 @@ export default function MpinLockScreen() {
       <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
         {/* Top Brand + User Identity */}
         <View style={s.topSection}>
+          {fromSettings ? (
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={10}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: colors.cardSoft,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="arrow-back" size={19} color={colors.text} />
+            </Pressable>
+          ) : null}
           <View style={s.brandRow}>
             <CpLogo size={34} />
             <Text style={[s.brandTitle, { color: colors.text }]}>CryptoPe</Text>
