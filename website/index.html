@@ -14,7 +14,7 @@
     :root {
       --bg: #070510;
       --bg-alt: #0d091d;
-      --card: rgba(20, 15, 38, 0.88);
+      --card: rgba(20, 15, 38, 0.90);
       --card-solid: #140f26;
       --border: rgba(167, 139, 250, 0.22);
       --text: #ffffff;
@@ -27,6 +27,15 @@
       --cta-grad: linear-gradient(95deg, #e07aa8 0%, #a855f7 50%, #7c1bff 100%);
       --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
       --nav-bg: rgba(7, 5, 16, 0.78);
+      /* In-phone v1.0.29 tokens (Dark Obsidian) */
+      --app-bg: #070510;
+      --app-card: rgba(22, 17, 42, 0.94);
+      --app-soft: rgba(255, 255, 255, 0.06);
+      --app-text: #ffffff;
+      --app-muted: #9b95b5;
+      --app-border: rgba(139, 92, 246, 0.26);
+      --app-primary: #8b5cf6;
+      --app-navy: #0b081a;
     }
 
     [data-theme="light"] {
@@ -44,7 +53,16 @@
       --gold: #d97706;
       --cta-grad: linear-gradient(95deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
       --shadow: 0 20px 50px rgba(15, 30, 61, 0.10);
-      --nav-bg: rgba(255, 255, 255, 0.88);
+      --nav-bg: rgba(255, 255, 255, 0.90);
+      /* In-phone v1.0.29 tokens (White · Orange · Navy) */
+      --app-bg: #f4f6fa;
+      --app-card: #ffffff;
+      --app-soft: #f8fafc;
+      --app-text: #0f1e3d;
+      --app-muted: #64748b;
+      --app-border: #e2e8f0;
+      --app-primary: #f97316;
+      --app-navy: #0f1e3d;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -58,7 +76,6 @@
       transition: background 0.25s ease, color 0.25s ease;
     }
 
-    /* Ambient Hero Aura (Dark Mode) */
     .aura {
       position: fixed;
       inset: 0;
@@ -70,7 +87,7 @@
         radial-gradient(ellipse 45% 35% at 10% 70%, rgba(56, 189, 248, 0.12), transparent 70%);
       transition: opacity 0.25s ease;
     }
-    [data-theme="light"] .aura { opacity: 0.08; }
+    [data-theme="light"] .aura { opacity: 0.06; }
 
     .container {
       width: 100%;
@@ -124,11 +141,7 @@
       color: var(--primary);
       border: 1px solid var(--border);
     }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 26px;
-    }
+    .nav-links { display: flex; align-items: center; gap: 26px; }
     .nav-links a {
       color: var(--muted);
       text-decoration: none;
@@ -140,20 +153,21 @@
     .nav-actions { display: flex; align-items: center; gap: 10px; }
 
     .theme-btn {
-      width: 40px;
-      height: 40px;
+      padding: 0 14px;
+      height: 38px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
       display: inline-flex;
       align-items: center;
-      justify-content: center;
+      gap: 6px;
       cursor: pointer;
-      font-size: 16px;
+      font-size: 12px;
+      font-weight: 700;
       transition: transform 0.15s, border-color 0.2s;
     }
-    .theme-btn:hover { transform: scale(1.06); border-color: var(--primary); }
+    .theme-btn:hover { transform: scale(1.03); border-color: var(--primary); }
 
     .btn {
       display: inline-flex;
@@ -188,13 +202,11 @@
     .btn-sm { padding: 9px 18px; font-size: 13px; }
 
     /* Hero */
-    .hero {
-      padding: 64px 0 56px;
-    }
+    .hero { padding: 56px 0 52px; }
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.12fr 0.88fr;
-      gap: 48px;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 44px;
       align-items: center;
     }
     .pill-badge {
@@ -218,7 +230,7 @@
       box-shadow: 0 0 10px var(--success);
     }
     h1 {
-      font-size: clamp(34px, 4.8vw, 56px);
+      font-size: clamp(34px, 4.7vw, 54px);
       font-weight: 900;
       line-height: 1.08;
       letter-spacing: -1.4px;
@@ -231,17 +243,12 @@
       background-clip: text;
     }
     .hero-sub {
-      font-size: 16.5px;
+      font-size: 16px;
       color: var(--muted);
       max-width: 540px;
-      margin-bottom: 28px;
-    }
-    .hero-cta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
       margin-bottom: 26px;
     }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
     .hero-stats {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -250,19 +257,19 @@
       padding-top: 20px;
       border-top: 1px solid var(--border);
     }
-    .stat-num { font-size: 22px; font-weight: 900; color: var(--text); }
+    .stat-num { font-size: 21px; font-weight: 900; color: var(--text); }
     .stat-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); }
 
-    /* Phone Showcase */
+    /* Live Interactive v1.0.29 Phone Mockup */
     .phone-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
     }
     .phone-frame {
-      width: 292px;
-      padding: 11px;
+      width: 312px;
+      padding: 10px;
       border-radius: 40px;
       background: linear-gradient(145deg, #272046, #0d0a1a);
       border: 1.5px solid rgba(196, 181, 253, 0.35);
@@ -276,31 +283,210 @@
     }
     .phone-notch {
       position: absolute;
-      top: 18px;
+      top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      width: 78px;
-      height: 18px;
+      width: 72px;
+      height: 16px;
       border-radius: 999px;
       background: #05040a;
-      z-index: 3;
+      z-index: 4;
     }
     .phone-screen {
       width: 100%;
-      aspect-ratio: 9 / 19.3;
+      height: 602px;
       border-radius: 30px;
       overflow: hidden;
-      background: #070510;
+      background: var(--app-bg);
+      color: var(--app-text);
       position: relative;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      transition: background 0.25s, color 0.25s;
     }
-    .phone-screen img {
+    .app-status {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 18px 4px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--app-muted);
+    }
+    .app-body {
+      flex: 1;
+      padding: 6px 12px 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .app-topbar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .app-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #8b5cf6, #ec4899);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .app-search {
+      flex: 1;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--app-card);
+      border: 1px solid var(--app-border);
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      font-size: 10px;
+      color: var(--app-muted);
+    }
+    .app-icon-pill {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--app-card);
+      border: 1px solid var(--app-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+    /* 3D Proportional Arc Gauge inside Phone */
+    .gauge-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 2px;
+    }
+    .gauge-center {
+      position: absolute;
+      bottom: 24px;
+      text-align: center;
+    }
+    .gauge-amt { font-size: 21px; font-weight: 900; letter-spacing: -0.6px; color: var(--app-text); }
+    .gauge-sub { font-size: 9px; font-weight: 700; color: var(--app-muted); }
+    .gauge-pills { display: flex; gap: 6px; margin-top: -2px; }
+    .gauge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--app-card);
+      border: 1px solid var(--app-border);
+    }
+    /* Floating 3D Glossy Squircle Grid (No card boxes!) */
+    .sq-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px 4px;
+      margin-top: 4px;
+    }
+    .sq-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .sq-3d {
+      width: 40px;
+      height: 38px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #fff;
+      position: relative;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 14px rgba(0, 0, 0, 0.25), inset 0 2px 3px rgba(255,255,255,0.45);
+    }
+    .sq-lbl { font-size: 8.5px; font-weight: 800; color: var(--app-text); text-align: center; }
+    /* 1H Investment Sparkline Cards */
+    .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }
+    .inv-card {
+      background: var(--app-card);
+      border: 1px solid var(--app-border);
+      border-radius: 14px;
+      padding: 8px;
+    }
+    .inv-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .inv-coin { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
+    .inv-coin img { width: 15px; height: 15px; border-radius: 50%; }
+    .inv-chg { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 999px; }
+    .inv-row { display: flex; justify-content: space-between; font-size: 8.5px; margin-top: 2px; }
+    /* App Bottom Nav */
+    .app-bnav {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 7px 6px 10px;
+      background: var(--app-card);
+      border-top: 1px solid var(--app-border);
+      font-size: 8.5px;
+      font-weight: 700;
+      color: var(--app-muted);
+    }
+    .app-bnav .b-scan {
+      width: 30px;
+      height: 24px;
+      border-radius: 8px;
+      background: var(--app-primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    /* Secondary live screens inside mockup */
+    .app-header-bar {
+      background: var(--app-navy);
+      color: #fff;
+      padding: 26px 14px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .app-header-bar .h-title { font-size: 13px; font-weight: 900; }
+    .app-header-bar .h-sub { font-size: 9px; color: #cbd5e1; }
+    .mini-box {
+      background: var(--app-card);
+      border: 1px solid var(--app-border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .slot-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .slot-card {
+      border-radius: 12px;
+      padding: 8px;
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 800;
+    }
+    .app-cta-mini {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: top center;
-      display: block;
-      transition: opacity 0.25s ease;
+      padding: 9px;
+      border-radius: 999px;
+      background: var(--cta-grad);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      text-align: center;
     }
+
     .screen-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -325,7 +511,7 @@
       color: #ffffff;
     }
 
-    /* Trust Strip (Coins + Wallets) */
+    /* Trust Strip */
     .strip {
       padding: 26px 0;
       border-top: 1px solid var(--border);
@@ -346,12 +532,7 @@
       text-transform: uppercase;
       color: var(--muted);
     }
-    .icon-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
+    .icon-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mini-chip {
       display: inline-flex;
       align-items: center;
@@ -375,11 +556,7 @@
 
     /* Sections */
     section { padding: 72px 0; }
-    .sec-head {
-      text-align: center;
-      max-width: 680px;
-      margin: 0 auto 44px;
-    }
+    .sec-head { text-align: center; max-width: 680px; margin: 0 auto 44px; }
     .sec-kicker {
       font-size: 12px;
       font-weight: 800;
@@ -438,7 +615,7 @@
     }
     [data-theme="light"] .feat-tag { background: #fff7ed; color: #ea580c; }
 
-    /* Screenshots Gallery */
+    /* Live v1.0.29 Screen Gallery */
     .gallery-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -451,21 +628,23 @@
       padding: 14px;
       text-align: center;
       box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
     }
-    .shot-img-wrap {
+    .shot-card:hover { transform: translateY(-4px); border-color: var(--primary); }
+    .shot-preview {
       border-radius: 18px;
       overflow: hidden;
-      aspect-ratio: 9 / 18.5;
-      background: #070510;
-      border: 1px solid var(--border);
+      height: 290px;
+      background: var(--app-bg);
+      border: 1px solid var(--app-border);
       margin-bottom: 12px;
-    }
-    .shot-img-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: top center;
-      display: block;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      gap: 7px;
+      color: var(--app-text);
     }
     .shot-title { font-size: 14px; font-weight: 800; margin-bottom: 3px; }
     .shot-desc { font-size: 12px; color: var(--muted); }
@@ -516,16 +695,8 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
     }
     .qr-center-logo img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; display: block; }
-    .install-steps {
-      display: grid;
-      gap: 12px;
-      margin: 22px 0 26px;
-    }
-    .step-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-    }
+    .install-steps { display: grid; gap: 12px; margin: 22px 0 26px; }
+    .step-row { display: flex; align-items: flex-start; gap: 12px; }
     .step-num {
       width: 28px;
       height: 28px;
@@ -557,7 +728,6 @@
       border: 1px solid var(--border);
     }
 
-    /* Footer */
     footer {
       border-top: 1px solid var(--border);
       padding: 36px 0;
@@ -589,7 +759,7 @@
     @media (max-width: 600px) {
       .feat-grid, .gallery-grid { grid-template-columns: 1fr; }
       .dl-box { padding: 24px 18px; }
-      .hero { padding: 40px 0 44px; }
+      .hero { padding: 38px 0 42px; }
     }
   </style>
 </head>
@@ -606,12 +776,14 @@
       </a>
       <div class="nav-links">
         <a href="#features">Features</a>
-        <a href="#screenshots">App Preview</a>
+        <a href="#screenshots">New v1.0.29 UI</a>
         <a href="#security">Security</a>
         <a href="#download">Download APK</a>
       </div>
       <div class="nav-actions">
-        <button class="theme-btn" id="themeToggle" title="Switch Dark / White-Orange-Navy Theme" aria-label="Toggle Theme">☀️</button>
+        <button class="theme-btn" id="themeToggle" title="Preview Dark Obsidian & White·Orange·Navy Light Themes">
+          <span id="themeIcon">☀️</span><span id="themeLabel">Light Theme</span>
+        </button>
         <a href="#download" class="btn btn-primary btn-sm">Download APK</a>
       </div>
     </div>
@@ -633,7 +805,7 @@
           CryptoPe (CPAY) connects up to <strong>4 self-custody wallets</strong> across <strong>BTC, BNB, SOL &amp; TRON</strong>. Pay anyone with a simple <strong>@cpay ID or QR</strong>, earn up to <strong>8.99% APY on XAUt Gold</strong>, and swap crypto to <strong>25 global currencies</strong> — while your keys never leave your wallet.
         </p>
         <div class="hero-cta">
-          <a href="/download/CryptoPe.apk" download="CryptoPe-latest.apk" class="btn btn-primary" id="heroDownloadBtn">
+          <a href="/download/CryptoPe.apk" download="CryptoPe-latest.apk" class="btn btn-primary">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Download Android APK
           </a>
@@ -658,20 +830,18 @@
         </div>
       </div>
 
-      <!-- Interactive App Screen Mockup -->
+      <!-- Live Interactive v1.0.29 Phone Preview (Adapts to Dark & White·Orange·Navy Light Theme!) -->
       <div class="phone-stage">
         <div class="phone-frame">
           <div class="phone-notch"></div>
-          <div class="phone-screen">
-            <img id="heroPhoneImg" src="./assets/screens/home.png" alt="CryptoPe App Preview" />
-          </div>
+          <div class="phone-screen" id="livePhoneScreen"></div>
         </div>
         <div class="screen-tabs" id="screenTabs">
-          <button class="screen-tab active" data-src="./assets/screens/home.png">Home</button>
-          <button class="screen-tab" data-src="./assets/screens/wallets.png">4 Wallets</button>
-          <button class="screen-tab" data-src="./assets/screens/qr.png">My QR</button>
-          <button class="screen-tab" data-src="./assets/screens/swap.png">Swap</button>
-          <button class="screen-tab" data-src="./assets/screens/news.png">AI Pulse</button>
+          <button class="screen-tab active" data-screen="home">Home</button>
+          <button class="screen-tab" data-screen="wallets">4 Wallets</button>
+          <button class="screen-tab" data-screen="xaut">XAUt Gold</button>
+          <button class="screen-tab" data-screen="swap">Swap 25</button>
+          <button class="screen-tab" data-screen="login">Sign In</button>
         </div>
       </div>
     </div>
@@ -782,34 +952,119 @@
     </div>
   </section>
 
-  <!-- App Screenshots Gallery -->
+  <!-- Latest v1.0.29 Screen Gallery (Live Theme-Aware Cards) -->
   <section id="screenshots" style="background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
     <div class="container">
       <div class="sec-head">
-        <div class="sec-kicker">Inside The App</div>
+        <div class="sec-kicker">Latest v1.0.29 Design</div>
         <h2>Crafted for Clarity, Speed &amp; Confidence</h2>
-        <p class="sec-sub">Real screenshots from CryptoPe Android — clean navigation, detailed on-chain receipts, and instant wallet controls.</p>
+        <p class="sec-sub">Toggle <strong>☀️ Light Theme / 🌙 Dark Theme</strong> in the top bar to preview both live CryptoPe themes across every screen.</p>
       </div>
       <div class="gallery-grid">
-        <div class="shot-card">
-          <div class="shot-img-wrap"><img src="./assets/screens/home.png" alt="CryptoPe Home Dashboard" loading="lazy" /></div>
-          <div class="shot-title">Home &amp; Live Portfolio</div>
-          <div class="shot-desc">3D arc balance, floating 3D icons &amp; live 1h market cards</div>
+        <!-- Card 1: Home 3D Gauge + 3D Squircle Icons -->
+        <div class="shot-card" onclick="selectHeroScreen('home')">
+          <div class="shot-preview">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:10px;font-weight:900;">3D Arc Gauge</span>
+              <span style="font-size:9px;color:#10b981;font-weight:800;">● Live</span>
+            </div>
+            <div style="text-align:center;margin:2px 0;">
+              <svg width="150" height="84" viewBox="0 0 220 124">
+                <path d="M 24 112 A 86 86 0 0 1 138 30" stroke="#10b981" stroke-width="18" stroke-linecap="round" fill="none"/>
+                <path d="M 154 38 A 86 86 0 0 1 196 112" stroke="#f59e0b" stroke-width="18" stroke-linecap="round" fill="none"/>
+                <text x="110" y="92" text-anchor="middle" fill="currentColor" font-size="22" font-weight="900">₹1,24,850</text>
+                <text x="110" y="109" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">USDT 64% · BNB 36%</text>
+              </svg>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px;">
+              <div style="height:32px;border-radius:10px;background:linear-gradient(145deg,#c084fc,#7c3aed);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;">✈</div>
+              <div style="height:32px;border-radius:10px;background:linear-gradient(145deg,#67e8f9,#0284c7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;">⇄</div>
+              <div style="height:32px;border-radius:10px;background:linear-gradient(145deg,#fef08a,#f59e0b);display:flex;align-items:center;justify-content:center;color:#78350f;font-size:13px;">🥇</div>
+              <div style="height:32px;border-radius:10px;background:linear-gradient(145deg,#6ee7b7,#10b981);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;">📈</div>
+            </div>
+            <div class="inv-card" style="margin-top:auto;">
+              <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:800;">
+                <span>BNB · 1H</span><span style="color:#10b981;">▲ +1.42%</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--app-muted);margin-top:2px;">
+                <span>Holding: ₹44,946</span><span style="color:#10b981;">+₹628</span>
+              </div>
+            </div>
+          </div>
+          <div class="shot-title">Home &amp; 3D Arc Gauge</div>
+          <div class="shot-desc">Proportional 3D balance, floating 3D icons &amp; 1h cards</div>
         </div>
-        <div class="shot-card">
-          <div class="shot-img-wrap"><img src="./assets/screens/wallets.png" alt="4 Self-Custody Wallets" loading="lazy" /></div>
+
+        <!-- Card 2: 4 Wallets & 4 Networks -->
+        <div class="shot-card" onclick="selectHeroScreen('wallets')">
+          <div class="shot-preview">
+            <div style="font-size:11px;font-weight:900;">My 4 Crypto Wallets</div>
+            <div style="font-size:9px;color:var(--app-muted);">4/4 Networks Connected</div>
+            <div class="slot-2x2" style="margin-top:4px;">
+              <div class="slot-card" style="background:#0d2259;">Wallet 1<br/><span style="font-size:8px;opacity:0.8;">Navy · BNB</span></div>
+              <div class="slot-card" style="background:#c2410c;">Wallet 2<br/><span style="font-size:8px;opacity:0.8;">Orange · BTC</span></div>
+              <div class="slot-card" style="background:#0f766e;">Wallet 3<br/><span style="font-size:8px;opacity:0.8;">Tether · TRON</span></div>
+              <div class="slot-card" style="background:#4c1d95;">Wallet 4<br/><span style="font-size:8px;opacity:0.8;">Violet · SOL</span></div>
+            </div>
+            <div class="mini-box" style="margin-top:auto;padding:8px;">
+              <div style="display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;">
+                <img src="./assets/wallets/binance.png" style="width:18px;height:18px;border-radius:5px;background:#fff;padding:1px;" alt=""/>
+                <span>Binance · Trust · TronLink</span>
+              </div>
+              <div style="font-size:8.5px;color:#10b981;font-weight:700;margin-top:3px;">● Auto-routed via @cpay ID</div>
+            </div>
+          </div>
           <div class="shot-title">4-Wallet &amp; 4-Network Hub</div>
-          <div class="shot-desc">Connect Binance, Trust, MetaMask, Phantom &amp; TronLink</div>
+          <div class="shot-desc">BTC, BNB, TRON &amp; SOL across 300+ self-custody wallets</div>
         </div>
-        <div class="shot-card">
-          <div class="shot-img-wrap"><img src="./assets/screens/qr.png" alt="Receive QR Code" loading="lazy" /></div>
-          <div class="shot-title">Instant Receive QR</div>
-          <div class="shot-desc">Share your @cpay ID or per-network QR in one tap</div>
+
+        <!-- Card 3: XAUt Gold Investment -->
+        <div class="shot-card" onclick="selectHeroScreen('xaut')">
+          <div class="shot-preview">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;font-weight:900;">XAUt Investment</span>
+              <span style="font-size:8.5px;background:rgba(16,185,129,0.16);color:#10b981;padding:2px 6px;border-radius:999px;font-weight:900;">8.99% APY</span>
+            </div>
+            <div class="mini-box" style="border-color:rgba(245,158,11,0.45);padding:9px;">
+              <div style="font-size:8.5px;color:var(--app-muted);font-weight:700;">MY XAUt HOLDINGS</div>
+              <div style="font-size:16px;font-weight:900;color:#f59e0b;margin-top:2px;">0.254820 XAUt</div>
+              <div style="font-size:9px;color:#10b981;font-weight:800;margin-top:2px;">Daily APY Earned: +0.004820 XAUt</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center;">
+              <div class="mini-box" style="padding:6px 3px;"><div style="font-size:8px;color:var(--app-muted);">&lt;60d</div><div style="font-size:10px;font-weight:900;color:#f43f5e;">0%</div></div>
+              <div class="mini-box" style="padding:6px 3px;"><div style="font-size:8px;color:#f59e0b;">60-359d</div><div style="font-size:10px;font-weight:900;color:#f59e0b;">4.99%</div></div>
+              <div class="mini-box" style="padding:6px 3px;border-color:#10b981;"><div style="font-size:8px;color:#10b981;">360+d</div><div style="font-size:10px;font-weight:900;color:#10b981;">8.99%</div></div>
+            </div>
+            <div class="app-cta-mini" style="margin-top:auto;">Buy / Redeem XAUt</div>
+          </div>
+          <div class="shot-title">XAUt Gold · Daily APY</div>
+          <div class="shot-desc">1:1 Treasury-backed Tether Gold with up to 8.99% APY</div>
         </div>
-        <div class="shot-card">
-          <div class="shot-img-wrap"><img src="./assets/screens/swap.png" alt="Crypto to Fiat Swap" loading="lazy" /></div>
-          <div class="shot-title">Crypto ↔ Money Swap</div>
-          <div class="shot-desc">25 global currencies with UPI &amp; country bank payouts</div>
+
+        <!-- Card 4: Swap 25 Currencies -->
+        <div class="shot-card" onclick="selectHeroScreen('swap')">
+          <div class="shot-preview">
+            <div style="font-size:11px;font-weight:900;">Swap Crypto ↔ Money</div>
+            <div style="display:flex;gap:4px;">
+              <span style="padding:3px 7px;border-radius:999px;background:var(--app-primary);color:#fff;font-size:8.5px;font-weight:800;">USDT</span>
+              <span style="padding:3px 7px;border-radius:999px;border:1px solid var(--app-border);font-size:8.5px;font-weight:800;">BNB</span>
+              <span style="padding:3px 7px;border-radius:999px;border:1px solid var(--app-border);font-size:8.5px;font-weight:800;">BTC</span>
+              <span style="padding:3px 7px;border-radius:999px;border:1px solid var(--app-border);font-size:8.5px;font-weight:800;">SOL</span>
+            </div>
+            <div class="mini-box" style="background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.35);padding:9px;">
+              <div style="font-size:8.5px;color:var(--app-muted);font-weight:700;">You Receive (🇮🇳 INR)</div>
+              <div style="font-size:17px;font-weight:900;color:#16a34a;margin-top:2px;">₹9,271.00</div>
+              <div style="font-size:8.5px;color:var(--app-muted);margin-top:2px;">100 USDT · 0% Direct Fee</div>
+            </div>
+            <div style="display:flex;gap:5px;font-size:9px;font-weight:800;">
+              <span class="mini-box" style="padding:4px 7px;">🇮🇳 INR</span>
+              <span class="mini-box" style="padding:4px 7px;">🇦🇪 AED</span>
+              <span class="mini-box" style="padding:4px 7px;">🇺🇸 USD</span>
+            </div>
+            <div class="app-cta-mini" style="margin-top:auto;">Swap to Bank / UPI</div>
+          </div>
+          <div class="shot-title">Swap 25 Currencies</div>
+          <div class="shot-desc">Instant USDT/BNB/BTC/SOL to UPI &amp; global banks</div>
         </div>
       </div>
     </div>
@@ -908,7 +1163,6 @@
     </div>
   </section>
 
-  <!-- Footer -->
   <footer>
     <div class="container">
       <div class="footer-brand">
@@ -922,16 +1176,18 @@
 
   <script>
     (function () {
-      // Year
       document.getElementById('yearNow').textContent = new Date().getFullYear();
 
       // Theme switcher (Obsidian Dark <-> White · Orange · Navy Light)
       var root = document.documentElement;
       var btn = document.getElementById('themeToggle');
+      var tIcon = document.getElementById('themeIcon');
+      var tLabel = document.getElementById('themeLabel');
       var savedTheme = localStorage.getItem('cpay_web_theme') || 'dark';
       function applyTheme(mode) {
         root.setAttribute('data-theme', mode);
-        btn.textContent = mode === 'light' ? '🌙' : '☀️';
+        tIcon.textContent = mode === 'light' ? '🌙' : '☀️';
+        tLabel.textContent = mode === 'light' ? 'Dark Theme' : 'Light Theme';
         localStorage.setItem('cpay_web_theme', mode);
       }
       applyTheme(savedTheme);
@@ -939,20 +1195,208 @@
         applyTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
       });
 
-      // Interactive phone preview tabs
-      var phoneImg = document.getElementById('heroPhoneImg');
+      // Pixel-accurate live v1.0.29 Screen Templates
+      var SCREENS = {
+        home:
+          '<div class="app-status"><span>9:41</span><span>5G · 100%</span></div>' +
+          '<div class="app-body">' +
+            '<div class="app-topbar">' +
+              '<div class="app-avatar">CP</div>' +
+              '<div class="app-search">🔍 Search Pay ID...</div>' +
+              '<div class="app-icon-pill">☀️</div>' +
+              '<div class="app-icon-pill">🔔</div>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">' +
+              '<div style="display:flex;align-items:center;gap:6px;">' +
+                '<img src="./assets/wallets/binance.png" style="width:20px;height:20px;border-radius:6px;background:#fff;padding:2px;"/>' +
+                '<div><div style="font-size:10px;font-weight:900;">Binance Web3 Wallet</div><div style="font-size:8px;color:var(--app-muted);">Wallet 1 · BSC</div></div>' +
+              '</div>' +
+              '<span style="font-size:8.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--app-border);color:var(--app-primary);">↻ Refresh</span>' +
+            '</div>' +
+            '<div class="gauge-wrap">' +
+              '<svg width="224" height="122" viewBox="0 0 280 156">' +
+                '<defs>' +
+                  '<linearGradient id="gUsdt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="55%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></linearGradient>' +
+                  '<linearGradient id="gBnb" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde047"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient>' +
+                '</defs>' +
+                '<path d="M 42 138 A 98 98 0 0 1 238 138" stroke="rgba(148,163,184,0.16)" stroke-width="22" stroke-linecap="round" fill="none"/>' +
+                '<path d="M 42 134 A 98 98 0 0 1 174 42" stroke="url(#gUsdt)" stroke-width="20" stroke-linecap="round" fill="none"/>' +
+                '<path d="M 192 52 A 98 98 0 0 1 238 134" stroke="url(#gBnb)" stroke-width="20" stroke-linecap="round" fill="none"/>' +
+                '<text x="74" y="42" fill="#10b981" font-size="11" font-weight="900">USDT 64%</text>' +
+                '<text x="206" y="54" fill="#f59e0b" font-size="11" font-weight="900">BNB 36%</text>' +
+              '</svg>' +
+              '<div class="gauge-center">' +
+                '<div class="gauge-amt">₹1,24,850<span style="font-size:12px;color:var(--app-muted);">.00</span></div>' +
+                '<div class="gauge-sub">Total Balance · 🇮🇳 INR</div>' +
+              '</div>' +
+              '<div class="gauge-pills">' +
+                '<span class="gauge-pill"><span style="width:6px;height:6px;border-radius:50%;background:#10b981;"></span>USDT 64%</span>' +
+                '<span class="gauge-pill"><span style="width:6px;height:6px;border-radius:50%;background:#f59e0b;"></span>BNB 36%</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sq-grid">' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#c084fc,#7c3aed);">✈</div><div class="sq-lbl">Pay</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#67e8f9,#0284c7);">⇄</div><div class="sq-lbl">Exchange</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#fef08a,#f59e0b);color:#78350f;">🥇</div><div class="sq-lbl">XAUt Gold</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#6ee7b7,#10b981);">📈</div><div class="sq-lbl">Yield</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#a5b4fc,#4f46e5);">🏛</div><div class="sq-lbl">Bank/UPI</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#f9a8d4,#ec4899);">⊞</div><div class="sq-lbl">My QR</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#fdba74,#f97316);">✦</div><div class="sq-lbl">AI Pulse</div></div>' +
+              '<div class="sq-item"><div class="sq-3d" style="background:linear-gradient(145deg,#5eead4,#14b8a6);">👛</div><div class="sq-lbl">4/4 Wallets</div></div>' +
+            '</div>' +
+            '<div style="font-size:10.5px;font-weight:900;margin-top:4px;">My investments</div>' +
+            '<div class="inv-grid">' +
+              '<div class="inv-card">' +
+                '<div class="inv-top"><div class="inv-coin"><img src="./assets/coins/usdt.png"/>USDT</div><span class="inv-chg" style="background:rgba(16,185,129,0.16);color:#10b981;">1H ▲ 0.12%</span></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">Rate</span><strong>₹86.80</strong></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">Holding</span><strong>₹79,904</strong></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">920.5 USDT</span><strong style="color:#10b981;">+₹96</strong></div>' +
+              '</div>' +
+              '<div class="inv-card">' +
+                '<div class="inv-top"><div class="inv-coin"><img src="./assets/coins/bnb.png"/>BNB</div><span class="inv-chg" style="background:rgba(16,185,129,0.16);color:#10b981;">1H ▲ 1.42%</span></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">Rate</span><strong>₹56,200</strong></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">Holding</span><strong>₹44,946</strong></div>' +
+                '<div class="inv-row"><span style="color:var(--app-muted);">0.7998 BNB</span><strong style="color:#10b981;">+₹628</strong></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="app-bnav"><span style="color:var(--app-primary);">Home</span><span>Wallets</span><span class="b-scan">⊞</span><span>Swap</span><span>History</span></div>',
+
+        wallets:
+          '<div class="app-header-bar"><span>←</span><div><div class="h-title">My 4 Crypto Wallets</div><div class="h-sub">All 4 Networks · BTC · BNB · TRON · SOL</div></div></div>' +
+          '<div class="app-body" style="padding-top:10px;">' +
+            '<div class="mini-box">' +
+              '<div style="font-size:10px;font-weight:900;margin-bottom:6px;">4-Network Receive Setup (4/4 Connected)</div>' +
+              '<div class="slot-2x2">' +
+                '<div style="padding:7px;border-radius:10px;background:var(--app-soft);border:1px solid rgba(16,185,129,0.45);"><div style="font-size:9px;font-weight:900;color:#f59e0b;">BNB (BEP20) ✓</div><div style="font-size:8px;color:var(--app-muted);">Binance Web3</div></div>' +
+                '<div style="padding:7px;border-radius:10px;background:var(--app-soft);border:1px solid rgba(16,185,129,0.45);"><div style="font-size:9px;font-weight:900;color:#f97316;">Bitcoin (BTC) ✓</div><div style="font-size:8px;color:var(--app-muted);">Trust Wallet</div></div>' +
+                '<div style="padding:7px;border-radius:10px;background:var(--app-soft);border:1px solid rgba(16,185,129,0.45);"><div style="font-size:9px;font-weight:900;color:#f43f5e;">TRON (TRC20) ✓</div><div style="font-size:8px;color:var(--app-muted);">TronLink</div></div>' +
+                '<div style="padding:7px;border-radius:10px;background:var(--app-soft);border:1px solid rgba(16,185,129,0.45);"><div style="font-size:9px;font-weight:900;color:#a855f7;">Solana (SOL) ✓</div><div style="font-size:8px;color:var(--app-muted);">Phantom</div></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="slot-2x2">' +
+              '<div class="slot-card" style="background:#0d2259;border:1.5px solid #fff;">Wallet 1<div style="font-size:12px;margin-top:4px;">₹79,904</div><div style="font-size:8px;opacity:0.75;">Navy · BSC</div></div>' +
+              '<div class="slot-card" style="background:#c2410c;">Wallet 2<div style="font-size:12px;margin-top:4px;">₹28,450</div><div style="font-size:8px;opacity:0.75;">Orange · BTC</div></div>' +
+              '<div class="slot-card" style="background:#0f766e;">Wallet 3<div style="font-size:12px;margin-top:4px;">₹11,200</div><div style="font-size:8px;opacity:0.75;">Tether · TRON</div></div>' +
+              '<div class="slot-card" style="background:#4c1d95;">Wallet 4<div style="font-size:12px;margin-top:4px;">₹5,296</div><div style="font-size:8px;opacity:0.75;">Violet · SOL</div></div>' +
+            '</div>' +
+            '<div class="mini-box" style="margin-top:2px;">' +
+              '<div style="font-size:9.5px;font-weight:800;margin-bottom:6px;">Connect 300+ Wallets</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--app-border);"><div style="display:flex;align-items:center;gap:6px;"><img src="./assets/wallets/trust.png" style="width:20px;height:20px;border-radius:6px;background:#fff;padding:2px;"/><span style="font-size:10px;font-weight:800;">Trust Wallet</span></div><span style="font-size:9px;color:var(--app-primary);font-weight:800;">Link ›</span></div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--app-border);"><div style="display:flex;align-items:center;gap:6px;"><img src="./assets/wallets/tronlink.png" style="width:20px;height:20px;border-radius:6px;background:#fff;padding:2px;"/><span style="font-size:10px;font-weight:800;">TronLink</span></div><span style="font-size:9px;color:var(--app-primary);font-weight:800;">Link ›</span></div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;"><div style="display:flex;align-items:center;gap:6px;"><img src="./assets/wallets/phantom.png" style="width:20px;height:20px;border-radius:6px;background:#fff;padding:2px;"/><span style="font-size:10px;font-weight:800;">Phantom</span></div><span style="font-size:9px;color:var(--app-primary);font-weight:800;">Link ›</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="app-bnav"><span>Home</span><span style="color:var(--app-primary);">Wallets</span><span class="b-scan">⊞</span><span>Swap</span><span>History</span></div>',
+
+        xaut:
+          '<div class="app-header-bar"><span>←</span><div><div class="h-title">XAUt Investment</div><div class="h-sub" style="color:#fbbf24;">Tether Gold · Up to 8.99% APY Daily</div></div></div>' +
+          '<div class="app-body" style="padding-top:10px;">' +
+            '<div class="mini-box" style="border-color:rgba(245,158,11,0.45);">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+                '<div><div style="font-size:9px;color:var(--app-muted);font-weight:700;">LIVE 1 XAUt RATE</div><div style="font-size:18px;font-weight:900;">₹2,88,450</div></div>' +
+                '<span style="font-size:9px;background:rgba(16,185,129,0.16);color:#10b981;padding:3px 7px;border-radius:999px;font-weight:900;">▲ 0.84%</span>' +
+              '</div>' +
+              '<div style="margin-top:8px;padding:8px;border-radius:10px;background:var(--app-soft);border:1px solid var(--app-border);">' +
+                '<div style="display:flex;justify-content:space-between;"><div><div style="font-size:8px;color:var(--app-muted);font-weight:700;">MY XAUt HOLDINGS</div><div style="font-size:14px;font-weight:900;color:#f59e0b;">0.254820 XAUt</div></div><div style="text-align:right;"><div style="font-size:8px;color:var(--app-muted);font-weight:700;">VALUE</div><div style="font-size:13px;font-weight:900;">₹73,502</div></div></div>' +
+                '<div style="font-size:8.5px;color:#10b981;font-weight:800;margin-top:4px;">Daily APY Earned: +0.004820 XAUt</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="padding:8px 10px;border-radius:12px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:8.5px;line-height:1.4;">' +
+              '<strong style="color:#f59e0b;">🛡 100% Backed by Real XAUt on Treasury Wallet</strong><br/>' +
+              '<span style="color:var(--app-muted);">Deposits &amp; redemptions verified by Admin (up to 24h).</span>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">' +
+              '<div class="mini-box" style="padding:7px 4px;"><div style="font-size:8px;color:var(--app-muted);">&lt; 60 Days</div><div style="font-size:12px;font-weight:900;color:#f43f5e;">0%</div><div style="font-size:7.5px;color:var(--app-muted);">Principal</div></div>' +
+              '<div class="mini-box" style="padding:7px 4px;border-color:rgba(245,158,11,0.45);"><div style="font-size:8px;color:#f59e0b;">60–359d</div><div style="font-size:12px;font-weight:900;color:#f59e0b;">4.99%</div><div style="font-size:7.5px;color:var(--app-muted);">Daily APY</div></div>' +
+              '<div class="mini-box" style="padding:7px 4px;border-color:#10b981;"><div style="font-size:8px;color:#10b981;">360+ Days</div><div style="font-size:12px;font-weight:900;color:#10b981;">8.99%</div><div style="font-size:7.5px;color:var(--app-muted);">Max APY</div></div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+              '<div style="padding:9px;border-radius:12px;background:#f59e0b;color:#0f172a;font-size:10.5px;font-weight:900;text-align:center;">Buy XAUt</div>' +
+              '<div style="padding:9px;border-radius:12px;border:1px solid var(--app-border);background:var(--app-card);font-size:10.5px;font-weight:900;text-align:center;">Redeem XAUt</div>' +
+            '</div>' +
+            '<div class="mini-box" style="margin-top:auto;">' +
+              '<div style="font-size:9px;font-weight:900;margin-bottom:4px;">Recent Transactions (Latest 5)</div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:9px;"><span>Buy XAUt · USDT BEP20</span><strong style="color:#10b981;">+0.150000 XAUt</strong></div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:9px;margin-top:4px;"><span>Buy XAUt · BNB BEP20</span><strong style="color:#10b981;">+0.100000 XAUt</strong></div>' +
+            '</div>' +
+          '</div>',
+
+        swap:
+          '<div class="app-header-bar"><span>←</span><div><div class="h-title">Swap Crypto ↔ Money</div><div class="h-sub">25 Global Currencies · 0% Direct Fee</div></div></div>' +
+          '<div class="app-body" style="padding-top:10px;">' +
+            '<div class="mini-box">' +
+              '<div style="font-size:9.5px;font-weight:800;margin-bottom:6px;">1. Select Crypto &amp; Network</div>' +
+              '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
+                '<span style="padding:4px 9px;border-radius:999px;background:var(--app-primary);color:#fff;font-size:9px;font-weight:800;">USDT</span>' +
+                '<span style="padding:4px 9px;border-radius:999px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">BNB</span>' +
+                '<span style="padding:4px 9px;border-radius:999px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">BTC</span>' +
+                '<span style="padding:4px 9px;border-radius:999px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">SOL</span>' +
+              '</div>' +
+              '<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--app-border);background:var(--app-soft);font-size:18px;font-weight:900;margin-bottom:8px;">100</div>' +
+              '<div style="font-size:9.5px;font-weight:800;margin-bottom:5px;">2. Receive Currency (Top 25)</div>' +
+              '<div style="display:flex;gap:5px;margin-bottom:8px;">' +
+                '<span style="padding:4px 8px;border-radius:10px;background:var(--app-primary);color:#fff;font-size:9px;font-weight:800;">🇮🇳 INR</span>' +
+                '<span style="padding:4px 8px;border-radius:10px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">🇦🇪 AED</span>' +
+                '<span style="padding:4px 8px;border-radius:10px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">🇺🇸 USD</span>' +
+                '<span style="padding:4px 8px;border-radius:10px;border:1px solid var(--app-border);font-size:9px;font-weight:800;">🇪🇺 EUR</span>' +
+              '</div>' +
+              '<div style="padding:10px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);">' +
+                '<div style="font-size:8.5px;color:var(--app-muted);font-weight:700;">You receive (🇮🇳 Indian Rupee)</div>' +
+                '<div style="font-size:20px;font-weight:900;color:#16a34a;margin-top:2px;">₹9,271.00 INR</div>' +
+                '<div style="font-size:8px;color:var(--app-muted);margin-top:2px;">1 USDT ≈ ₹92.71 · Platform Fee: ₹0.00</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="app-cta-mini" style="margin-top:auto;">Swap Now via Connected Wallet</div>' +
+          '</div>' +
+          '<div class="app-bnav"><span>Home</span><span>Wallets</span><span class="b-scan">⊞</span><span style="color:var(--app-primary);">Swap</span><span>History</span></div>',
+
+        login:
+          '<div class="app-status"><span>9:41</span><span>5G · 100%</span></div>' +
+          '<div class="app-body" style="padding-top:12px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+              '<div class="app-icon-pill">←</div>' +
+              '<span style="font-size:9px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid var(--app-border);color:var(--app-primary);">Step 1 of 2 · Mobile</span>' +
+              '<div style="width:26px;"></div>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;align-items:center;margin:18px 0 14px;">' +
+              '<div style="width:58px;height:58px;border-radius:18px;background:#071033;border:1.5px solid var(--app-border);overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(139,92,246,0.35);">' +
+                '<img src="./assets/cp-logo.jpg" style="width:52px;height:52px;border-radius:14px;object-fit:cover;"/>' +
+              '</div>' +
+              '<div style="font-size:18px;font-weight:900;margin-top:8px;">CryptoPe</div>' +
+              '<div style="font-size:8px;font-weight:800;letter-spacing:2px;color:var(--app-muted);margin-top:2px;">SELF-CUSTODY CRYPTO UPI</div>' +
+            '</div>' +
+            '<div class="mini-box" style="padding:14px;">' +
+              '<div style="font-size:16px;font-weight:900;">Sign in with Mobile</div>' +
+              '<div style="font-size:9.5px;color:var(--app-muted);margin:4px 0 12px;line-height:1.45;">Verify once via SMS OTP, then unlock anytime with your 6-digit MPIN.</div>' +
+              '<div style="font-size:9px;font-weight:700;color:var(--app-muted);margin-bottom:5px;">Mobile number</div>' +
+              '<div style="display:flex;gap:6px;margin-bottom:14px;">' +
+                '<div style="padding:9px 10px;border-radius:10px;border:1px solid var(--app-border);background:var(--app-soft);font-size:11px;font-weight:800;">🇮🇳 +91 ▾</div>' +
+                '<div style="flex:1;padding:9px 10px;border-radius:10px;border:1px solid var(--app-border);background:var(--app-soft);font-size:11px;color:var(--app-muted);">98765 43210</div>' +
+              '</div>' +
+              '<div class="app-cta-mini">Send OTP</div>' +
+            '</div>' +
+            '<div style="text-align:center;font-size:9px;color:var(--app-muted);margin-top:auto;padding-bottom:8px;">🛡 Self-custody protected · Keys never leave your wallet</div>' +
+          '</div>'
+      };
+
+      var screenHost = document.getElementById('livePhoneScreen');
       var tabs = document.querySelectorAll('.screen-tab');
+
+      window.selectHeroScreen = function (key) {
+        if (!SCREENS[key]) return;
+        screenHost.innerHTML = SCREENS[key];
+        tabs.forEach(function (x) {
+          x.classList.toggle('active', x.getAttribute('data-screen') === key);
+        });
+      };
+
       tabs.forEach(function (t) {
         t.addEventListener('click', function () {
-          tabs.forEach(function (x) { x.classList.remove('active'); });
-          t.classList.add('active');
-          phoneImg.style.opacity = '0.35';
-          setTimeout(function () {
-            phoneImg.src = t.getAttribute('data-src');
-            phoneImg.style.opacity = '1';
-          }, 120);
+          window.selectHeroScreen(t.getAttribute('data-screen'));
         });
       });
+      window.selectHeroScreen('home');
 
       // Fetch live public version (zero upstream/repo details exposed)
       fetch('/api/version')
