@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptoPe (CPAY) — Self-Custody Crypto UPI, 4-Wallet Hub & XAUt Gold</title>
+  <meta name="description" content="Send and receive BTC, BNB, SOL & USDT using a simple CryptoPe ID like UPI. Connect up to 4 self-custody wallets, earn up to 8.99% APY on XAUt Gold, and swap to 25 currencies. Download Android APK." />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #070510;
+      --bg-alt: #0d091d;
+      --card: rgba(20, 15, 38, 0.88);
+      --card-solid: #140f26;
+      --border: rgba(167, 139, 250, 0.22);
+      --text: #ffffff;
+      --muted: #a69ec4;
+      --primary: #8b5cf6;
+      --primary-2: #e07aa8;
+      --accent: #f97316;
+      --success: #22c55e;
+      --gold: #f59e0b;
+      --cta-grad: linear-gradient(95deg, #e07aa8 0%, #a855f7 50%, #7c1bff 100%);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      --nav-bg: rgba(7, 5, 16, 0.78);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6fa;
+      --bg-alt: #ffffff;
+      --card: #ffffff;
+      --card-solid: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f1e3d;
+      --muted: #64748b;
+      --primary: #f97316;
+      --primary-2: #ea580c;
+      --accent: #0f1e3d;
+      --success: #16a34a;
+      --gold: #d97706;
+      --cta-grad: linear-gradient(95deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+      --shadow: 0 20px 50px rgba(15, 30, 61, 0.10);
+      --nav-bg: rgba(255, 255, 255, 0.88);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Ambient Hero Aura (Dark Mode) */
+    .aura {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 65% 45% at 50% -5%, rgba(124, 58, 237, 0.34), transparent 70%),
+        radial-gradient(ellipse 45% 35% at 90% 45%, rgba(224, 122, 168, 0.14), transparent 70%),
+        radial-gradient(ellipse 45% 35% at 10% 70%, rgba(56, 189, 248, 0.12), transparent 70%);
+      transition: opacity 0.25s ease;
+    }
+    [data-theme="light"] .aura { opacity: 0.08; }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 22px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Sticky Navbar */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: var(--nav-bg);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1.5px solid rgba(167, 139, 250, 0.45);
+      box-shadow: 0 6px 18px rgba(139, 92, 246, 0.35);
+    }
+    .brand-name { font-size: 20px; font-weight: 900; letter-spacing: -0.3px; }
+    .brand-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.16);
+      color: var(--primary);
+      border: 1px solid var(--border);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .theme-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .theme-btn:hover { transform: scale(1.06); border-color: var(--primary); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 800;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--cta-grad);
+      color: #ffffff;
+      box-shadow: 0 12px 30px rgba(139, 92, 246, 0.34);
+    }
+    [data-theme="light"] .btn-primary {
+      box-shadow: 0 12px 28px rgba(249, 115, 22, 0.30);
+    }
+    .btn-primary:hover { transform: translateY(-2px); opacity: 0.96; }
+    .btn-outline {
+      background: var(--card);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .btn-sm { padding: 9px 18px; font-size: 13px; }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 56px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(34, 197, 94, 0.13);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      margin-bottom: 18px;
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+    h1 {
+      font-size: clamp(34px, 4.8vw, 56px);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -1.4px;
+      margin-bottom: 18px;
+    }
+    .grad-text {
+      background: var(--cta-grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      font-size: 16.5px;
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 28px;
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      max-width: 500px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .stat-num { font-size: 22px; font-weight: 900; color: var(--text); }
+    .stat-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+
+    /* Phone Showcase */
+    .phone-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .phone-frame {
+      width: 292px;
+      padding: 11px;
+      border-radius: 40px;
+      background: linear-gradient(145deg, #272046, #0d0a1a);
+      border: 1.5px solid rgba(196, 181, 253, 0.35);
+      box-shadow: var(--shadow), 0 0 60px rgba(139, 92, 246, 0.24);
+      position: relative;
+    }
+    [data-theme="light"] .phone-frame {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border-color: #cbd5e1;
+      box-shadow: 0 28px 60px rgba(15, 30, 61, 0.22);
+    }
+    .phone-notch {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 78px;
+      height: 18px;
+      border-radius: 999px;
+      background: #05040a;
+      z-index: 3;
+    }
+    .phone-screen {
+      width: 100%;
+      aspect-ratio: 9 / 19.3;
+      border-radius: 30px;
+      overflow: hidden;
+      background: #070510;
+      position: relative;
+    }
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: opacity 0.25s ease;
+    }
+    .screen-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      max-width: 380px;
+    }
+    .screen-tab {
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .screen-tab.active, .screen-tab:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* Trust Strip (Coins + Wallets) */
+    .strip {
+      padding: 26px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-alt);
+    }
+    .strip-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .strip-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .icon-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .mini-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .mini-chip img {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 2px;
+    }
+
+    /* Sections */
+    section { padding: 72px 0; }
+    .sec-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 44px;
+    }
+    .sec-kicker {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 10px;
+    }
+    h2 {
+      font-size: clamp(26px, 3.6vw, 40px);
+      font-weight: 900;
+      letter-spacing: -0.9px;
+      line-height: 1.15;
+      margin-bottom: 12px;
+    }
+    .sec-sub { color: var(--muted); font-size: 15.5px; }
+
+    /* Features Grid */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .feat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .feat-card:hover { transform: translateY(-4px); border-color: var(--primary); }
+    .feat-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin-bottom: 16px;
+      background: rgba(139, 92, 246, 0.16);
+      border: 1px solid var(--border);
+    }
+    [data-theme="light"] .feat-icon { background: rgba(249, 115, 22, 0.12); }
+    .feat-card h3 { font-size: 17.5px; font-weight: 800; margin-bottom: 8px; }
+    .feat-card p { font-size: 13.8px; color: var(--muted); line-height: 1.6; }
+    .feat-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .feat-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.12);
+      color: var(--primary);
+    }
+    [data-theme="light"] .feat-tag { background: #fff7ed; color: #ea580c; }
+
+    /* Screenshots Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .shot-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 14px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .shot-img-wrap {
+      border-radius: 18px;
+      overflow: hidden;
+      aspect-ratio: 9 / 18.5;
+      background: #070510;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .shot-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+    .shot-title { font-size: 14px; font-weight: 800; margin-bottom: 3px; }
+    .shot-desc { font-size: 12px; color: var(--muted); }
+
+    /* Download + QR Section */
+    .dl-box {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 32px;
+      padding: 40px;
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 36px;
+      align-items: center;
+    }
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 26px 20px;
+      text-align: center;
+    }
+    .qr-frame {
+      position: relative;
+      width: 216px;
+      height: 216px;
+      padding: 14px;
+      border-radius: 22px;
+      background: #ffffff;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .qr-frame svg { width: 100%; height: 100%; display: block; }
+    .qr-center-logo {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+    .qr-center-logo img { width: 100%; height: 100%; border-radius: 9px; object-fit: cover; display: block; }
+    .install-steps {
+      display: grid;
+      gap: 12px;
+      margin: 22px 0 26px;
+    }
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--cta-grad);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step-row strong { display: block; font-size: 14px; margin-bottom: 2px; }
+    .step-row span { font-size: 13px; color: var(--muted); }
+    .apk-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .apk-meta span {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--bg-alt);
+      border: 1px solid var(--border);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .footer-brand img { width: 28px; height: 28px; border-radius: 8px; }
+
+    @media (max-width: 980px) {
+      .hero-grid, .dl-box { grid-template-columns: 1fr; text-align: center; }
+      .hero-sub { margin-left: auto; margin-right: auto; }
+      .hero-cta, .apk-meta { justify-content: center; }
+      .hero-stats { margin: 0 auto; }
+      .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-links { display: none; }
+      .step-row { text-align: left; }
+    }
+    @media (max-width: 600px) {
+      .feat-grid, .gallery-grid { grid-template-columns: 1fr; }
+      .dl-box { padding: 24px 18px; }
+      .hero { padding: 40px 0 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aura"></div>
+
+  <!-- Navigation -->
+  <nav>
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="./assets/cp-logo.jpg" alt="CryptoPe Logo" />
+        <span class="brand-name">CryptoPe</span>
+        <span class="brand-tag">CPAY</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">App Preview</a>
+        <a href="#security">Security</a>
+        <a href="#download">Download APK</a>
+      </div>
+      <div class="nav-actions">
+        <button class="theme-btn" id="themeToggle" title="Switch Dark / White-Orange-Navy Theme" aria-label="Toggle Theme">☀️</button>
+        <a href="#download" class="btn btn-primary btn-sm">Download APK</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header id="top" class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="pill-badge">
+          <span class="dot-live"></span>
+          <span>Production Mainnet · <strong id="heroVersion">v1.0.29</strong> · Android APK</span>
+        </div>
+        <h1>
+          Send Crypto Like UPI.<br />
+          <span class="grad-text">100% Self-Custody.</span>
+        </h1>
+        <p class="hero-sub">
+          CryptoPe (CPAY) connects up to <strong>4 self-custody wallets</strong> across <strong>BTC, BNB, SOL &amp; TRON</strong>. Pay anyone with a simple <strong>@cpay ID or QR</strong>, earn up to <strong>8.99% APY on XAUt Gold</strong>, and swap crypto to <strong>25 global currencies</strong> — while your keys never leave your wallet.
+        </p>
+        <div class="hero-cta">
+          <a href="/download/CryptoPe.apk" download="CryptoPe-latest.apk" class="btn btn-primary" id="heroDownloadBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download Android APK
+          </a>
+          <a href="#download" class="btn btn-outline">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+            Scan QR to Download
+          </a>
+        </div>
+        <div class="hero-stats">
+          <div>
+            <div class="stat-num">4 Chains</div>
+            <div class="stat-lbl">BTC · BNB · SOL · TRON</div>
+          </div>
+          <div>
+            <div class="stat-num">8.99% APY</div>
+            <div class="stat-lbl">XAUt Gold Daily Yield</div>
+          </div>
+          <div>
+            <div class="stat-num">25+ Fiat</div>
+            <div class="stat-lbl">INR, AED, USD, EUR &amp; more</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive App Screen Mockup -->
+      <div class="phone-stage">
+        <div class="phone-frame">
+          <div class="phone-notch"></div>
+          <div class="phone-screen">
+            <img id="heroPhoneImg" src="./assets/screens/home.png" alt="CryptoPe App Preview" />
+          </div>
+        </div>
+        <div class="screen-tabs" id="screenTabs">
+          <button class="screen-tab active" data-src="./assets/screens/home.png">Home</button>
+          <button class="screen-tab" data-src="./assets/screens/wallets.png">4 Wallets</button>
+          <button class="screen-tab" data-src="./assets/screens/qr.png">My QR</button>
+          <button class="screen-tab" data-src="./assets/screens/swap.png">Swap</button>
+          <button class="screen-tab" data-src="./assets/screens/news.png">AI Pulse</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Supported Coins & Wallets Strip -->
+  <div class="strip">
+    <div class="container strip-inner">
+      <div>
+        <div class="strip-label" style="margin-bottom: 10px;">Mainnet Networks</div>
+        <div class="icon-row">
+          <div class="mini-chip"><img src="./assets/coins/usdt.png" alt="USDT" />USDT (BEP20 / TRC20)</div>
+          <div class="mini-chip"><img src="./assets/coins/bnb.png" alt="BNB" />BNB Smart Chain</div>
+          <div class="mini-chip"><img src="./assets/coins/btc.png" alt="BTC" />Bitcoin</div>
+          <div class="mini-chip"><img src="./assets/coins/sol.png" alt="SOL" />Solana</div>
+        </div>
+      </div>
+      <div>
+        <div class="strip-label" style="margin-bottom: 10px;">300+ Wallets Supported</div>
+        <div class="icon-row">
+          <div class="mini-chip"><img src="./assets/wallets/binance.png" alt="Binance" />Binance</div>
+          <div class="mini-chip"><img src="./assets/wallets/trust.png" alt="Trust" />Trust</div>
+          <div class="mini-chip"><img src="./assets/wallets/metamask.png" alt="MetaMask" />MetaMask</div>
+          <div class="mini-chip"><img src="./assets/wallets/phantom.png" alt="Phantom" />Phantom</div>
+          <div class="mini-chip"><img src="./assets/wallets/tronlink.png" alt="TronLink" />TronLink</div>
+          <div class="mini-chip"><img src="./assets/wallets/okx.png" alt="OKX" />OKX</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Features Section -->
+  <section id="features">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-kicker">Everything In One App</div>
+        <h2>Designed for Everyday Crypto Payments &amp; Wealth</h2>
+        <p class="sec-sub">Built like a modern UPI payment app on top of real Mainnet blockchains — fast, intuitive, and 100% self-custodial.</p>
+      </div>
+
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">⚡</div>
+          <h3>CryptoPe Pay ID &amp; QR Payments</h3>
+          <p>Send crypto to any registered user using their unique <strong>@cpay ID</strong>, phone number, or QR code. Select BNB, TRON, BTC, or SOL and CryptoPe automatically routes directly to the receiver’s matching wallet.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">Auto Network Routing</span>
+            <span class="feat-tag">Chat Payment Thread</span>
+            <span class="feat-tag">Instant Receipts</span>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">👛</div>
+          <h3>4 Self-Custody Wallets Hub</h3>
+          <p>Link up to <strong>4 independent wallets</strong> across all 4 networks (BNB, Bitcoin, TRON, Solana) using WalletConnect v2. Track live on-chain balances with our 3D proportional arc gauge and 1-hour movement charts.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">WalletConnect v2</span>
+            <span class="feat-tag">300+ Wallets</span>
+            <span class="feat-tag">Live On-Chain Sync</span>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">🥇</div>
+          <h3>XAUt Gold Investment (Up to 8.99% APY)</h3>
+          <p>Invest in real <strong>Tether Gold (XAUt)</strong> backed 1:1 on Treasury Wallet. Earn daily calculated APY yield (<strong>4.99%</strong> for 60–359 days, <strong>8.99%</strong> for 360+ days) and redeem anytime to your Crypto or UPI account.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">1:1 XAUt Backed</span>
+            <span class="feat-tag">Daily APY Yield</span>
+            <span class="feat-tag">Easy Redeem</span>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">💱</div>
+          <h3>Swap Crypto ↔ 25 Global Currencies</h3>
+          <p>Convert USDT, BNB, BTC, or SOL into <strong>INR (UPI/Bank), AED, USD, EUR, GBP, SGD</strong> and 20+ currencies. Choose CryptoPe Direct (0% platform fee) or leading global aggregators.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">Top 25 Currencies</span>
+            <span class="feat-tag">Bank &amp; UPI Payouts</span>
+            <span class="feat-tag">Live Ticker</span>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">🤖</div>
+          <h3>AI Crypto Pulse &amp; Top 25 Yields</h3>
+          <p>Stay ahead with an AI-curated <strong>Top 10 Daily Crypto News</strong> briefing (updated every 24 hours) and explore the <strong>Top 25 DeFi Yield Platforms</strong> refreshed every 3 hours.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">AI Executive Brief</span>
+            <span class="feat-tag">24h Fresh News</span>
+            <span class="feat-tag">Top 25 Yields</span>
+          </div>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">🎨</div>
+          <h3>Dual Themes &amp; 20 Global Languages</h3>
+          <p>Switch instantly between <strong>Obsidian Dark</strong> and <strong>White · Orange · Navy Light</strong> themes. Full support for <strong>20 languages</strong> including English, தமிழ், हिन्दी, తెలుగు, العربية (RTL), Español &amp; Français.</p>
+          <div class="feat-tags">
+            <span class="feat-tag">Dark &amp; Light Mode</span>
+            <span class="feat-tag">20 Languages</span>
+            <span class="feat-tag">Auto In-App Updates</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- App Screenshots Gallery -->
+  <section id="screenshots" style="background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-kicker">Inside The App</div>
+        <h2>Crafted for Clarity, Speed &amp; Confidence</h2>
+        <p class="sec-sub">Real screenshots from CryptoPe Android — clean navigation, detailed on-chain receipts, and instant wallet controls.</p>
+      </div>
+      <div class="gallery-grid">
+        <div class="shot-card">
+          <div class="shot-img-wrap"><img src="./assets/screens/home.png" alt="CryptoPe Home Dashboard" loading="lazy" /></div>
+          <div class="shot-title">Home &amp; Live Portfolio</div>
+          <div class="shot-desc">3D arc balance, floating 3D icons &amp; live 1h market cards</div>
+        </div>
+        <div class="shot-card">
+          <div class="shot-img-wrap"><img src="./assets/screens/wallets.png" alt="4 Self-Custody Wallets" loading="lazy" /></div>
+          <div class="shot-title">4-Wallet &amp; 4-Network Hub</div>
+          <div class="shot-desc">Connect Binance, Trust, MetaMask, Phantom &amp; TronLink</div>
+        </div>
+        <div class="shot-card">
+          <div class="shot-img-wrap"><img src="./assets/screens/qr.png" alt="Receive QR Code" loading="lazy" /></div>
+          <div class="shot-title">Instant Receive QR</div>
+          <div class="shot-desc">Share your @cpay ID or per-network QR in one tap</div>
+        </div>
+        <div class="shot-card">
+          <div class="shot-img-wrap"><img src="./assets/screens/swap.png" alt="Crypto to Fiat Swap" loading="lazy" /></div>
+          <div class="shot-title">Crypto ↔ Money Swap</div>
+          <div class="shot-desc">25 global currencies with UPI &amp; country bank payouts</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Security Section -->
+  <section id="security">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-kicker">Bank-Grade Protection</div>
+        <h2>Built So Only You Control Your Funds</h2>
+        <p class="sec-sub">CryptoPe is 100% non-custodial. We never ask for, store, or see your seed phrase or private keys.</p>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🔐</div>
+          <h3>Zero Seed Phrase Storage</h3>
+          <p>Every transaction is signed directly in your own connected wallet (Binance Web3, Trust, MetaMask, Phantom, or TronLink). Funds move wallet-to-wallet on Mainnet.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">👆</div>
+          <h3>6-Digit MPIN &amp; Biometric Lock</h3>
+          <p>Verify once via SMS OTP, then unlock CryptoPe anytime with your 6-digit MPIN or Fingerprint. Logging out, changing phones, or reinstalling automatically re-verifies via OTP.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">🛡️</div>
+          <h3>AES-256 Encrypted Vault</h3>
+          <p>All sensitive profile and KYC verification records are encrypted at rest with strict row-level security, HTTPS-only transport, and real-time rate protection.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Direct APK Download + Scannable QR Section -->
+  <section id="download" style="padding-top: 24px;">
+    <div class="container">
+      <div class="dl-box">
+        <div>
+          <div class="sec-kicker" style="text-align: left;">Official Android Release</div>
+          <h2 style="text-align: left;">Download CryptoPe APK</h2>
+          <p class="sec-sub" style="text-align: left;">
+            Download the verified Android installation package directly. Once installed, CryptoPe automatically delivers future updates right inside the app.
+          </p>
+
+          <div class="install-steps">
+            <div class="step-row">
+              <div class="step-num">1</div>
+              <div>
+                <strong>Tap Download APK or Scan the QR Code</strong>
+                <span>Downloads the signed Android package directly to your phone.</span>
+              </div>
+            </div>
+            <div class="step-row">
+              <div class="step-num">2</div>
+              <div>
+                <strong>Allow "Install Unknown Apps" (One-Time)</strong>
+                <span>Android will prompt once to allow installation from your browser.</span>
+              </div>
+            </div>
+            <div class="step-row">
+              <div class="step-num">3</div>
+              <div>
+                <strong>Verify Mobile, Set 6-Digit MPIN &amp; Connect Wallets</strong>
+                <span>Create your unique @cpay ID and start paying in seconds.</span>
+              </div>
+            </div>
+          </div>
+
+          <a href="/download/CryptoPe.apk" download="CryptoPe-latest.apk" class="btn btn-primary" style="width: 100%; max-width: 340px; padding: 16px 28px; font-size: 16px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download CryptoPe APK
+          </a>
+
+          <div class="apk-meta">
+            <span id="metaVersion">Version: v1.0.29</span>
+            <span>Android 7.0+</span>
+            <span>Mainnet Production</span>
+            <span>Direct Verified APK</span>
+          </div>
+        </div>
+
+        <!-- Scannable QR Code Card -->
+        <div class="qr-panel">
+          <div class="qr-frame">
+            <div id="qrCanvas" style="width: 100%; height: 100%;"></div>
+            <div class="qr-center-logo">
+              <img src="./assets/cp-logo.jpg" alt="CP" />
+            </div>
+          </div>
+          <h3 style="font-size: 17px; font-weight: 900; margin-bottom: 4px;">Scan with Android Camera</h3>
+          <p style="font-size: 12.5px; color: var(--muted); max-width: 240px;">
+            Point your phone camera at this QR code to download CryptoPe APK immediately on your mobile device.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <div class="footer-brand">
+        <img src="./assets/cp-logo.jpg" alt="CryptoPe" />
+        <span>CryptoPe (CPAY)</span>
+      </div>
+      <p>Self-Custody Crypto UPI · Multi-Chain Payments · XAUt Gold Investment</p>
+      <p style="margin-top: 8px; font-size: 12px; opacity: 0.75;">© <span id="yearNow">2026</span> CryptoPe. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Year
+      document.getElementById('yearNow').textContent = new Date().getFullYear();
+
+      // Theme switcher (Obsidian Dark <-> White · Orange · Navy Light)
+      var root = document.documentElement;
+      var btn = document.getElementById('themeToggle');
+      var savedTheme = localStorage.getItem('cpay_web_theme') || 'dark';
+      function applyTheme(mode) {
+        root.setAttribute('data-theme', mode);
+        btn.textContent = mode === 'light' ? '🌙' : '☀️';
+        localStorage.setItem('cpay_web_theme', mode);
+      }
+      applyTheme(savedTheme);
+      btn.addEventListener('click', function () {
+        applyTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      });
+
+      // Interactive phone preview tabs
+      var phoneImg = document.getElementById('heroPhoneImg');
+      var tabs = document.querySelectorAll('.screen-tab');
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          tabs.forEach(function (x) { x.classList.remove('active'); });
+          t.classList.add('active');
+          phoneImg.style.opacity = '0.35';
+          setTimeout(function () {
+            phoneImg.src = t.getAttribute('data-src');
+            phoneImg.style.opacity = '1';
+          }, 120);
+        });
+      });
+
+      // Fetch live public version (zero upstream/repo details exposed)
+      fetch('/api/version')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.version) {
+            document.getElementById('heroVersion').textContent = 'v' + data.version;
+            document.getElementById('metaVersion').textContent = 'Version: v' + data.version;
+          }
+        })
+        .catch(function () {});
+
+      // Render scannable SVG QR Code pointing strictly to THIS site's /download/CryptoPe.apk
+      function renderQr() {
+        var el = document.getElementById('qrCanvas');
+        if (!el || typeof window.qrcode !== 'function') return;
+        var origin = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+          ? window.location.origin
+          : 'https://cryptope.app';
+        var apkUrl = origin + '/download/CryptoPe.apk';
+        var qr = window.qrcode(0, 'M');
+        qr.addData(apkUrl);
+        qr.make();
+        el.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 0, scalable: true });
+        var svg = el.querySelector('svg');
+        if (svg) {
+          svg.setAttribute('width', '100%');
+          svg.setAttribute('height', '100%');
+          var paths = svg.querySelectorAll('path');
+          paths.forEach(function (p) { p.setAttribute('fill', '#0F1E3D'); });
+        }
+      }
+      if (document.readyState === 'complete') renderQr();
+      else window.addEventListener('load', renderQr);
+    })();
+  </script>
+</body>
+</html>

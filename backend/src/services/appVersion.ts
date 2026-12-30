@@ -4,7 +4,7 @@ import { redis } from '../lib/redis';
 const CACHE_KEY = 'app:version:latest:v2';
 
 // Always-available fallback matching the latest published APK release
-const BUILTIN_LATEST_VERSION = '1.0.25';
+const BUILTIN_LATEST_VERSION = '1.0.29';
 const BUILTIN_RELEASE_NOTES =
   '• Full High-White · Vibrant Orange · Deep Navy Light Theme across all screens\n• Branded animated Splash with 3D flag welcome & synced signature sound\n• 4 Crypto Wallets + 4-Network Receive Setup (BNB, BTC, TRON, SOL)\n• XAUt Investment with live Tether Gold pricing & daily APY up to 8.99%';
 

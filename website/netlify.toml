@@ -1,0 +1,25 @@
+# CryptoPe Official Landing & APK Download — Netlify Configuration
+[build]
+  publish = "."
+
+# Stealth APK & Version Proxy (users ONLY see your Netlify domain; upstream hosts are 100% hidden)
+[[redirects]]
+  from = "/download/CryptoPe.apk"
+  to = "https://cryptopefinal.onrender.com/download/cryptope.apk"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/version"
+  to = "https://cryptopefinal.onrender.com/v1/app/public-info"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"

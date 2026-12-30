@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/audit';
@@ -46,6 +47,39 @@ async function requireAdmin(req: FastifyRequest) {
 export async function registerRoutes(app: FastifyInstance) {
   app.get('/health', async () => ({ ok: true, mode: 'non-custodial' }));
   app.get('/v1/app/version', async () => appVersion.getLatestAppVersion());
+
+  // Public version info (strictly hides any repo, source, or upstream URL)
+  app.get('/v1/app/public-info', async () => {
+    const info = await appVersion.getLatestAppVersion();
+    return {
+      appName: 'CryptoPe',
+      version: info.latestVersion,
+      platform: 'Android 7.0+ (APK)',
+      publishedAt: info.publishedAt,
+    };
+  });
+
+  // Stealth APK Download Proxy: streams APK bytes directly so upstream release host is 100% hidden
+  app.get('/download/cryptope.apk', async (_req, reply) => {
+    const info = await appVersion.getLatestAppVersion();
+    if (!info.downloadUrl || !info.downloadUrl.toLowerCase().endsWith('.apk')) {
+      return reply.code(404).send({ error: 'APK_UNAVAILABLE', message: 'APK package is currently updating.' });
+    }
+    const upstream = await fetch(info.downloadUrl, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'CryptoPe-Downloader' },
+    });
+    if (!upstream.ok || !upstream.body) {
+      return reply.code(502).send({ error: 'DOWNLOAD_FAILED', message: 'Unable to fetch APK right now. Please try again.' });
+    }
+    const len = upstream.headers.get('content-length');
+    reply.header('Content-Type', 'application/vnd.android.package-archive');
+    reply.header('Content-Disposition', `attachment; filename="CryptoPe-v${info.latestVersion}.apk"`);
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Cache-Control', 'public, max-age=300');
+    if (len) reply.header('Content-Length', len);
+    return reply.send(Readable.fromWeb(upstream.body as any));
+  });
   app.get('/v1/users/:id/avatar', async (req, reply) => {
     const params = z.object({ id: z.string().uuid() }).parse(req.params);
     const img = await avatar.getUserAvatarBinary(params.id);
